@@ -1,37 +1,30 @@
 "use client";
 
+import type { ReactNode } from "react";
 import type { MetricsSummary } from "@/lib/benchmark/types";
+import type { Telemetry } from "@/lib/sim/engine";
 import { cn, formatNumber } from "@/lib/utils";
-import { AnimatedNumber } from "./animated-number";
-import { compare, type MetricKey } from "./compare";
 
-const METRICS: readonly { key: MetricKey; name: string; unit: string; digits: number; hint: string }[] = [
-  { key: "t95_seconds", name: "95% are out after", unit: "s", digits: 0, hint: "T95: the time until 95% of the people have left the building" },
-  { key: "mean_evac_seconds", name: "Mean way out", unit: "s", digits: 0, hint: "The mean time from the alarm to the exit" },
-  { key: "wrong_turn_rate_pct", name: "Wrong turns", unit: "%", digits: 1, hint: "People who at least once walked to a closed exit, away from the one they were looking for, or had to turn back" },
-  { key: "hesitation_rate_pct", name: "Stopped to look", unit: "%", digits: 1, hint: "People who stood still at a junction because they saw nothing to go by" },
-  { key: "peak_density_pax_m2", name: "Peak density", unit: "/m²", digits: 2, hint: "The fullest four metres of any path. Directly at a door it is higher than this mean" },
-  { key: "mean_cognitive_load", name: "Cognitive load", unit: "of 10", digits: 2, hint: "Effort per decision: slots of instruction after Duckham and Kulik (2003), halved where something guides" },
-];
+const Item = ({ name, hint, value, unit, below, tone }: { name: string; hint: string; value: ReactNode; unit?: string; below: string; tone?: string }) => (
+  <div title={hint} className="min-w-0">
+    <dt className="text-[0.8125rem] whitespace-nowrap text-muted">{name}</dt>
+    <dd className={cn("num mt-0.5 text-[1.6rem] leading-tight font-medium whitespace-nowrap", tone)}>{value}{unit && <span className="ml-1 text-sm font-normal text-muted">{unit}</span>}</dd>
+    <dd className="num text-xs whitespace-nowrap text-muted">{below}</dd>
+  </div>
+);
 
-export function Metrics({ metrics, base, className }: { metrics: MetricsSummary; base: MetricsSummary | null; className?: string }) {
+/** The running simulation, with what the graph model says about the same scenario below each number. */
+export function Metrics({ now, graph, className }: { now: Telemetry; graph: MetricsSummary | null; className?: string }) {
+  const beside = (value: number | null | undefined, digits = 0) => (value == null ? "\u00a0" : `graph ${formatNumber(value, digits)}`);
+  const t95 = now.t95 ?? now.projected;
   return (
     <dl className={cn("grid grid-cols-2 gap-x-5 gap-y-4 sm:grid-cols-3 lg:flex lg:gap-7", className)}>
-      {METRICS.map(({ key, name, unit, digits, hint }) => {
-        const value = metrics[key];
-        const change = base && compare(key, metrics, base);
-        return (
-          <div key={key} title={hint} className="min-w-0">
-            <dt className="text-[0.8125rem] whitespace-nowrap text-muted">{name}</dt>
-            <dd className="num mt-0.5 text-[1.6rem] leading-tight font-medium whitespace-nowrap">
-              {value === null ? "never" : <><AnimatedNumber value={value} digits={digits} /><span className="ml-1 text-sm font-normal text-muted">{unit}</span></>}
-            </dd>
-            <dd className={cn("num text-xs whitespace-nowrap", !change || change.verdict === "unclear" ? "text-muted" : change.verdict === "better" ? "text-green" : "text-alert-text")}>
-              {!change ? `± ${formatNumber(metrics.sd[key], digits)}` : change.verdict === "unclear" ? "no clear change" : `${change.delta > 0 ? "+" : "−"}${formatNumber(Math.abs(change.delta), digits)}, ${change.verdict}`}
-            </dd>
-          </div>
-        );
-      })}
+      <Item name="People out" hint="The share of the people who have left the building" value={formatNumber(now.outPct)} unit="%" below={`${formatNumber(now.out)} of ${formatNumber(now.people)}`} />
+      <Item name={now.t95 === null ? "95% out, projected" : "95% are out after"} hint="T95. Until it is reached, the rest is projected from the flow of the last 15 seconds" value={t95 === null ? "–" : `${now.t95 === null ? "~" : ""}${formatNumber(t95)}`} unit={t95 === null ? "" : "s"} below={beside(graph?.t95_seconds)} />
+      <Item name="Densest place" hint="The highest local density right now, after Helbing et al. (2007) with R = 1 m. Its highest value so far stands below" value={formatNumber(now.density, 1)} unit="/m²" below={`peak ${formatNumber(now.peak, 1)}`} tone={now.density > 4 ? "text-alert" : ""} />
+      <Item name="Wrong turns" hint="People who at least once walked to a closed exit, away from the one they were looking for, or had to turn back" value={formatNumber(now.wrongPct, 1)} unit="%" below={beside(graph?.wrong_turn_rate_pct, 1)} />
+      <Item name="Stopped to look" hint="People who stood still at a junction because they saw nothing to go by" value={formatNumber(now.pausedPct, 1)} unit="%" below={now.hesitating ? `${now.hesitating} right now` : beside(graph?.hesitation_rate_pct, 1)} />
+      <Item name="Cognitive load" hint="Effort per decision: slots of instruction after Duckham and Kulik (2003), halved where something guides" value={formatNumber(now.load, 2)} unit="of 10" below={beside(graph?.mean_cognitive_load, 2)} />
     </dl>
   );
 }

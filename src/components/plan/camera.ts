@@ -28,6 +28,12 @@ export class Camera {
     this.speed = { x: 0, y: 0 };
     this.goal = { scale, x: (screen.w + inset.left - inset.right) / 2 - p.x * scale, y: (screen.h + inset.top - inset.bottom) / 2 - p.y * scale };
   }
+  /** Keeps a moving point near the middle of the free area. */
+  track(p: Point, screen: { w: number; h: number }, inset: Inset) {
+    const { scale } = this.goal;
+    this.speed = { x: 0, y: 0 };
+    this.goal = { scale, x: (screen.w + inset.left - inset.right) / 2 - p.x * scale, y: (screen.h + inset.top - inset.bottom) / 2 - p.y * scale };
+  }
   zoom(factor: number, at: Point, jump = false) {
     const scale = clamp(this.goal.scale * factor, this.limits.low, this.limits.high);
     const k = scale / this.goal.scale;

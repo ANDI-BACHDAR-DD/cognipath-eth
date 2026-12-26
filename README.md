@@ -2,28 +2,36 @@
 
 How do people who do not know a building find their way out of it? Most evacuation models give everyone a map. In CogniPath-ETH people read signs that are in view, miss the ones that are not, hesitate where nothing helps, and follow each other. Two buildings: the concourse below Zurich main station and the departure level of Yogyakarta International Airport.
 
-![The Zurich concourse with two added signs, and what they change](docs/zurich.webp)
+![The concourse seen through the eyes of one first-time visitor who has lost the way](docs/zurich.webp)
 
-**Status: phase 1 of 4.** In place: both plans, the database with row-level security, sign-in and the demo, the studio with its canvas, and benchmarks from a reference model. Next: moving agents (Social Force, isovist, agent view), then the path comparator and the sign editor, then saved experiments and the LaTeX export.
+**Live:** https://cognipath-eth.vercel.app. Press "Open the live demo", no sign-up needed. Then:
+- Press play, and 4× to see the end sooner. People who know the building are cyan, first-time visitors violet, slower people amber. Coral means lost.
+- Click anyone, or press "See through someone's eyes". The building goes dark except for what this person can see, and a card shows what they remember.
+- Choose the scenario with a closed exit. Nobody is told. Watch when they find out.
+- Change the crowd with the sliders. With 100% first-time visitors the signs matter most.
+
+**Status: phase 2 of 4.** In place: both plans, the database with row-level security, sign-in and the demo, the social force simulation with 120° isovists and cognitive states, the density heatmap and the view through one person's eyes. Next: the path comparator and the sign editor, then saved experiments and the LaTeX export.
 
 **How far to trust it.** The plans are schematics after the real buildings, not surveys. The model rests on published relations and on assumptions that are listed below, and it has not been validated against an observed evacuation. Use it to compare designs with each other, never as a safety assessment. An independent project, not affiliated with ETH Zurich, SBB or the airport.
 
-## Benchmarks
+## Results
 
-1,000 people, mean ± standard deviation over 30 simulated crowds. The three scenarios of a building use the same 30 seeds.
+1,000 people, mean ± standard deviation. Simulation: 10 crowds per scenario. Graph model: 30. T95 is the time until 95% have left.
 
-| Building | Scenario | T95 | Wrong turns | Stopped to look | Peak density |
-|---|---|---|---|---|---|
-| Zurich HB | Baseline | 128 ± 3 s | 3.7 ± 0.6% | 27.0 ± 1.1% | 1.12 ± 0.13 /m² |
-| Zurich HB | Two more signs | 109 ± 2 s | 1.4 ± 0.5% | 23.3 ± 0.9% | 1.23 ± 0.14 /m² |
-| Zurich HB | Escalator 3–4 closed | 162 ± 4 s | 19.7 ± 1.5% | 28.6 ± 1.0% | 2.02 ± 0.45 /m² |
-| Yogyakarta YIA | Baseline | 160 ± 4 s | 10.7 ± 0.8% | 34.3 ± 1.1% | 1.01 ± 0.12 /m² |
-| Yogyakarta YIA | Two more signs | 128 ± 3 s | 8.9 ± 0.8% | 27.3 ± 1.4% | 1.12 ± 0.12 /m² |
-| Yogyakarta YIA | Doors 2 and 3 closed | 240 ± 10 s | 20.0 ± 1.3% | 41.6 ± 0.8% | 0.84 ± 0.09 /m² |
+| Building | Scenario | T95, simulation | T95, graph model | Wrong turns, simulation | Wrong turns, graph model | Peak density, simulation |
+|---|---|---|---|---|---|---|
+| Zurich HB | Baseline | 111 ± 2 s | 128 ± 3 s | 1.9 ± 0.3% | 3.7 ± 0.6% | 1.6 ± 0.0 /m² |
+| Zurich HB | Two more signs | 109 ± 3 s | 109 ± 2 s | 0.7 ± 0.2% | 1.4 ± 0.5% | 1.7 ± 0.1 /m² |
+| Zurich HB | Escalator 3–4 closed | 192 ± 13 s | 162 ± 4 s | 18.8 ± 1.1% | 19.7 ± 1.5% | 2.0 ± 0.0 /m² |
+| Yogyakarta YIA | Baseline | 148 ± 6 s | 160 ± 4 s | 6.7 ± 0.8% | 10.7 ± 0.8% | 1.5 ± 0.1 /m² |
+| Yogyakarta YIA | Two more signs | 130 ± 5 s | 128 ± 3 s | 5.4 ± 0.7% | 8.9 ± 0.8% | 1.5 ± 0.1 /m² |
+| Yogyakarta YIA | Doors 2 and 3 closed | 233 ± 10 s | 240 ± 10 s | 16.3 ± 0.8% | 20.0 ± 1.3% | 1.7 ± 0.1 /m² |
 
-T95 is the time until 95% have left. A wrong turn leads to a closed exit or away from the exit a visitor is looking for. For people who know the building, having to turn back counts. The added signs shorten T95 in both buildings, and in both they raise the peak density slightly. With every exit open only first-time visitors can take a wrong turn, so compare that rate with their share of the crowd: 40% in Zurich and 50% in Yogyakarta.
+- **Yogyakarta:** both models find that two signs in front of security shorten the evacuation.
+- **Zurich:** they disagree. The signs cut wrong turns by more than half in both, but only the graph model turns that into a much shorter T95. In the simulation, once the signs hang, the last 5% inside are mostly slow walkers, whom no sign makes faster.
+- **Closures** cost the most time in both models and both buildings.
 
-`npm run benchmarks` writes the same file again, and CI fails if it does not.
+A wrong turn leads to a closed exit or away from the exit a visitor is looking for. For people who know the building, having to turn back counts.
 
 ## How it fits together
 
@@ -37,15 +45,46 @@ flowchart LR
   G --> S[Instruction complexity<br/>Duckham and Kulik]
   S --> K
   K --> M[Movement<br/>density slows, doors queue]
-  M --> B[Benchmarks<br/>30 crowds per scenario]
+  M --> B[Graph model<br/>30 crowds per scenario]
+  V --> E[Simulation, 62.5 steps a second<br/>social forces, isovists, working memory]
+  S --> E
+  P --> F[Distance fields<br/>around all obstacles]
+  F --> E
+  E --> X{Do the two models agree?}
+  B --> X
+  E --> H
   B -->|seeder| D[(PostgreSQL<br/>row-level security)]
   P -->|seeder| D
   D --> H[Studio<br/>canvas and panels]
 ```
 
-## The reference model
+## The simulation
 
-People are individuals, but they move along the edges of the navigation graph and not freely on the floor. There are no body forces. That makes the model quick and easy to check. It gives the numbers until the microscopic engine of phase 2 exists, and a second opinion on that engine afterwards. The code is in `src/lib/benchmark/model.ts`.
+Everyone is a body with a position, a gaze and a memory. The code is in `src/lib/sim`.
+
+**Forces.** After [Helbing, Farkas and Vicsek (2000)](https://doi.org/10.1038/35035023), with their parameters: $m = 80$ kg, $\tau = 0.5$ s, $A = 2000$ N, $B = 0.08$ m, $k = 1.2\cdot10^5$ kg/s², $\kappa = 2.4\cdot10^5$ kg/(m s), radii of 0.25 to 0.35 m.
+
+$$m_i \frac{d\mathbf v_i}{dt} = m_i\frac{v_i^0\mathbf e_i - \mathbf v_i}{\tau} + \sum_{j\ne i}\mathbf f_{ij} + \sum_W \mathbf f_{iW}$$
+
+$$\mathbf f_{ij} = \left[w_{ij} A\, e^{(r_{ij}-d_{ij})/B} + k\,g(r_{ij}-d_{ij})\right]\mathbf n_{ij} + \kappa\, g(r_{ij}-d_{ij})\,\Delta v^t_{ji}\,\mathbf t_{ij}$$
+
+$g(z)$ is $z$ when bodies touch and 0 otherwise. Ours: a weight $w$ from 1 for what is ahead to 0.5 for what is behind, 5 cm of extra room for slower people, and a cap on friction and overlap so that a fixed step of 0.016 s stays stable. Neighbours come from a spatial hash with cells of 2 m, so the cost grows with the number of people and not with its square.
+
+**Isovist.** What a person sees is a cone of 120° around their gaze, cut off by the nearest wall on every ray: $d(\theta) = \min_W t_W(\theta)$, where $t_W$ solves $\mathbf x + t\,\mathbf u(\theta) \in W$. Signs, exits and landmarks count only inside it.
+
+**Memory.** The last four signs or landmarks. A place is recognised, and a way already tried is avoided, only where a landmark is in view. That is what landmarks do here.
+
+**States.** Not reacted yet, walking, reading a sign, looking around, following the crowd. The rules for deciding are those of the graph model below, with two differences: people may look around once before they set off, and a bend without a branch is not a decision.
+
+**Ways.** The direction to walk is the gradient of a distance field that solves $|\nabla d| = 1$ on a grid of 0.5 m around all obstacles.
+
+**Density** is measured with the kernel of [Helbing, Johansson and Al-Abideen (2007)](https://doi.org/10.1103/PhysRevE.75.046109), $\rho(\mathbf x) = \sum_j \frac{1}{\pi R^2} e^{-\lVert \mathbf x_j - \mathbf x\rVert^2/R^2}$ with $R = 1$ m.
+
+**Checked by tests:** free walking speed, the flow through a 3 m door (between 0.9 and 1.9 people per second and metre), the hash against comparing everyone with everyone, nobody outside the building, nobody through a closed exit, and the same crowd for the same seed.
+
+## The graph model
+
+A second, simpler opinion. People are individuals, but they move along the edges of the navigation graph and not freely on the floor. There are no body forces. That makes it quick and easy to check. The code is in `src/lib/benchmark/model.ts`.
 
 **Seeing.** A sign $s$ helps someone at $x$ who looks towards $h$ when all of this holds:
 
@@ -76,7 +115,7 @@ A door lets 1.3 people through per second and metre. Published values run from 1
 
 **Assumed, without a source:** the shares and habits of the crowd, reaction within 30 seconds, all times and probabilities of hesitation and herding, 3 m per slot, the sight distances, and that slower people know the building and avoid escalators.
 
-**Known limits.** Density is a mean over a cell, so it is too low directly at a door. Nobody overtakes or evades. Landmarks are on the plan but do not guide anyone yet.
+**Known limits of the graph model.** Density is a mean over a cell, so it is too low directly at a door. Nobody overtakes or evades. Landmarks do not matter.
 
 ## The plans
 
@@ -95,40 +134,37 @@ Coordinates are metres from the north-west corner, x to the east and y to the so
 | `experiment_runs` | A run: population, added signs, closed exits, results, and which model made them. The six benchmarks belong to nobody |
 | `profiles` | Name and email |
 
-The server connects as `cognipath_app` and switches to `cognipath_member` for each signed-in person. Row-level security filters every query. Visitors of the demo share one account, and the same policies keep them out of each other's work.
+The app reads through Supabase's Data API with the token of whoever is signed in, and row-level security decides what that person gets. So the deployment holds no database password and no service key: everything in `src/lib/config.ts` is public by design, the password of the demo account included. Visitors of the demo share that account, and the policies keep them out of each other's work. If the database does not answer, the studio opens with the plans that ship with the app, and says so.
 
 ## Different from the spec
 
 | Spec | Here | Why |
 |---|---|---|
 | Tables in `public` | A schema of their own, `cognipath` | The Supabase project is shared with other apps |
-| `SUPABASE_SERVICE_ROLE_KEY` | Not used | That key skips row-level security, for every app in the project |
+| `SUPABASE_SERVICE_ROLE_KEY` and `DATABASE_URL` | Not needed to deploy | The Data API and row-level security do the work. Drizzle is used by the seeder and the tests |
 | Next.js 15 | Next.js 16 | The current stable version, within "15+" |
-| Pre-saved benchmark runs before the engine exists | Computed with a simpler reference model, marked `GRAPH_REFERENCE` | Numbers without a computation behind them would be invented |
+| One engine | Two models of the same evacuation | Where they disagree, a result hangs on the way of modelling, and that is worth knowing |
 | Venue columns as listed | Also `place`, `spaces_json` and `dataset_version` | Floors and their names have to be drawn, and the seeder has to know what to replace |
 
 ## Run it yourself
 
-You need Node.js 22, PostgreSQL 16 or later for the tests, and a Supabase project for the app.
+You need Node.js 22, and PostgreSQL 16 or later for the tests.
 
 ```bash
 npm install
-npm run setup -- https://<project-ref>.supabase.co <publishable key>
-npm run dev
+npm run dev                   # opens with the public demo project
 npm test                      # against a throwaway database built from the real migrations
+npm run benchmarks            # the graph model again
+npm run cross-check           # the simulation again, about ten minutes
 ```
 
-1. In the Supabase SQL editor, run the files in `supabase/migrations` in order.
-2. `npm run setup` makes two random passwords on your computer. It writes them to `.env.local`, and their hashes to `supabase/setup.local.sql`. Run that file in the SQL editor as well. Neither file is committed.
-3. Open `/api/health`. It says whether the app reaches the database in the right role.
-4. Press "Open the live demo". The first time, that fills in both buildings if they are missing.
+For a Supabase project of your own: run the files in `supabase/migrations` in order, run `DATABASE_URL=… npm run seed` as the owner of the database, and put the address and the publishable key of the project into the environment.
 
 | Variable | Needed | What for |
 |---|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | yes | Sign-in |
-| `DATABASE_URL` | yes | The `cognipath_app` role, through the transaction pooler |
-| `DEMO_PASSWORD` | for the demo | The shared demo account |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | for a project of your own | Both are public |
 | `APP_URL`, `NEXT_PUBLIC_GOOGLE_LOGIN` | no | A domain of your own, Google sign-in |
+| `DATABASE_URL` | only for `npm run seed` | The app never reads it |
 
 ## Author and use of AI
 

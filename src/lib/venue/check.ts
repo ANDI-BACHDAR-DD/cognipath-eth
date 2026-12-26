@@ -29,6 +29,7 @@ export function problemsOf(venue: Venue): string[] {
     next.set(edge.a, [...(next.get(edge.a) ?? []), edge.b]);
     next.set(edge.b, [...(next.get(edge.b) ?? []), edge.a]);
   }
+  for (const exit of venue.exits) if (exit.width < 2) problems.push(`${exit.id} is narrower than two people`);
   for (const exit of venue.exits) if (next.get(exit.id)?.length !== 1) problems.push(`${exit.id} needs exactly one way in`);
   const reached = new Set([venue.graph.nodes[0]!.id]);
   for (const id of reached) for (const other of next.get(id) ?? []) reached.add(other);

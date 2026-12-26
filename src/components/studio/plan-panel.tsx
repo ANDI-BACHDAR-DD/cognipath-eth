@@ -2,7 +2,7 @@
 
 import { DoorClosed, DoorOpen, Landmark as LandmarkIcon, Signpost } from "lucide-react";
 import type { ReactNode } from "react";
-import type { Selection } from "@/components/plan/types";
+import type { Report, Selection } from "@/components/plan/types";
 import type { StudioRun, StudioVenue } from "@/lib/studio";
 import { cn, formatNumber } from "@/lib/utils";
 
@@ -13,7 +13,7 @@ const Facts = ({ items }: { items: readonly (readonly [name: string, value: stri
 );
 
 /** Everything on the plan as a list, so that nothing can be reached only by hitting it on the canvas. */
-export function PlanPanel({ venue, run, selection, onSelect }: { venue: StudioVenue; run: StudioRun; selection: Selection | null; onSelect: (selection: Selection | null) => void }) {
+export function PlanPanel({ venue, run, report, selection, onSelect }: { venue: StudioVenue; run: StudioRun; report: Report | null; selection: Selection | null; onSelect: (selection: Selection | null) => void }) {
   const exitName = (id: string) => venue.exits.find((e) => e.id === id)?.label ?? id;
   const row = (item: Selection, name: ReactNode, side: ReactNode, facts: readonly (readonly [string, string])[]) => {
     const chosen = selection?.kind === item.kind && selection.id === item.id;
@@ -29,14 +29,13 @@ export function PlanPanel({ venue, run, selection, onSelect }: { venue: StudioVe
   );
   return (
     <div className="space-y-5">
-      {group(<DoorOpen />, "Exits, and who left by them", venue.exits.map((e) => {
+      {group(<DoorOpen />, "Exits, and how many left there", venue.exits.map((e) => {
         const closed = e.is_blocked || run.blocked.includes(e.id);
-        const share = run.metrics.exit_shares[e.id] ?? 0;
-        return row({ kind: "exit", id: e.id }, <span className={cn(closed && "text-alert-text")}>{closed && <DoorClosed className="mr-1.5 inline size-4 align-[-3px]" aria-hidden />}{e.label}{closed && ", closed"}</span>, `${formatNumber(share)}%`,
+        return row({ kind: "exit", id: e.id }, <span className={cn(closed && "text-alert-text")}>{closed && <DoorClosed className="mr-1.5 inline size-4 align-[-3px]" aria-hidden />}{e.label}{closed && ", closed"}</span>, formatNumber(report?.leftBy[e.id] ?? 0),
           [["Width", `${formatNumber(e.width, 1)} m`], ["Opens to", facing(e.outward_deg)], ["Kind", e.kind]]);
       }))}
-      {group(<Signpost />, "Signs", [...run.signs.map((s) => ({ s, added: true })), ...venue.signage.map((s) => ({ s, added: false }))].map(({ s, added }) =>
-        row({ kind: "sign", id: s.id }, <>{added && <span className="mr-1.5 text-green">New</span>}{s.label}</>, s.id.toUpperCase(), [["Points to", exitName(s.target_exit_id)], ["Faces", facing(s.angle_deg)], ["Legible from", `${s.range_m} m`]])))}
+      {group(<Signpost />, "Signs, and how many read them", [...run.signs.map((s, k) => ({ s, k: venue.signage.length + k, added: true })), ...venue.signage.map((s, k) => ({ s, k, added: false }))].map(({ s, k, added }) =>
+        row({ kind: "sign", id: s.id }, <>{added && <span className="mr-1.5 text-green">New</span>}{s.label}</>, formatNumber(report?.readers[k] ?? 0), [["Points to", exitName(s.target_exit_id)], ["Faces", facing(s.angle_deg)], ["Legible from", `${s.range_m} m`]])))}
       {group(<LandmarkIcon />, "Landmarks", venue.landmarks.map((l) =>
         row({ kind: "landmark", id: l.id }, l.name, formatNumber((l.visual_salience + l.structural_salience) / 2, 2), [["Visual salience", formatNumber(l.visual_salience, 2)], ["Structural salience", formatNumber(l.structural_salience, 2)]])))}
     </div>

@@ -14,6 +14,7 @@
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "cross-check": "node --import tsx scripts/cross-check.ts",
     "seed": "node --import tsx scripts/seed.ts",
     "benchmarks": "node --import tsx scripts/build-benchmarks.ts"
   },

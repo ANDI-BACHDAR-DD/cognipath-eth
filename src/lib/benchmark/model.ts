@@ -58,7 +58,7 @@ export function randomFrom(seed: number) {
 export const walkingSpeed = (free: number, density: number) => (density <= 0 ? free : Math.max(A.crawl, free * (1 - Math.exp(-A.gamma * (1 / density - 1 / A.jam)))));
 
 /** What does not change between replications: lengths, sight lines, and shortest ways. */
-export function prepare(venue: Venue, scenario: Scenario) {
+export function prepare(venue: Pick<Venue, "graph" | "exits" | "signage" | "walls">, scenario: Pick<Scenario, "added_signs" | "blocked_exits">) {
   const { nodes, edges } = venue.graph;
   const index = new Map(nodes.map((n, i) => [n.id, i]));
   const links: Link[][] = nodes.map(() => []);
@@ -91,10 +91,10 @@ export function prepare(venue: Venue, scenario: Scenario) {
   const openExits = [...exits.keys()].filter((e) => !closed.has(e));
   return { nodes, edges, links, exits, closed, signs, readable, exitsInSight, slots, distanceTo, openExits, toOpen: distanceTo(openExits), toExit: new Map([...exits.keys()].map((e) => [e, distanceTo([e])])) };
 }
-type Prepared = ReturnType<typeof prepare>;
+export type Prepared = ReturnType<typeof prepare>;
 
 /** The next node for someone who knows the building: metres plus the effort of the instructions, to the best exit they believe is open. */
-function knownWay(p: Prepared, cache: Map<string, number>, from: number, at: number, closed: ReadonlySet<number>, avoidEscalators: boolean): number {
+export function knownWay(p: Prepared, cache: Map<string, number>, from: number, at: number, closed: ReadonlySet<number>, avoidEscalators: boolean): number {
   const key = `${from},${at},${[...closed].sort((a, b) => a - b).join(".")},${avoidEscalators}`;
   const known = cache.get(key);
   if (known !== undefined) return known;

@@ -8,10 +8,13 @@ import { densityColor } from "@/lib/los";
 import { cn } from "@/lib/utils";
 
 const NAMES: readonly { key: keyof Layers; name: string; what: string }[] = [
-  { key: "signage", name: "Signs", what: "and from where they can be read" },
-  { key: "graph", name: "Paths", what: "coloured by their peak density" },
-  { key: "landmarks", name: "Landmarks", what: "with a halo as large as their salience" },
-  { key: "labels", name: "Names", what: "of halls, and the scale" },
+  { key: "agents", name: "People", what: "coral when they are lost" },
+  { key: "gaze", name: "Gaze", what: "of those who look around" },
+  { key: "heat", name: "Density", what: "as a heatmap" },
+  { key: "signage", name: "Signs", what: "and where they can be read" },
+  { key: "graph", name: "Paths", what: "with peaks of the graph model" },
+  { key: "landmarks", name: "Landmarks", what: "sized by salience" },
+  { key: "labels", name: "Names", what: "and the scale" },
   { key: "grid", name: "Grid", what: "of 5 and 25 metres" },
 ];
 const LEGEND = `linear-gradient(to right, ${[0, 1, 1.75, 2.5, 3.25, 4, 5].map((d) => `${densityColor(d)} ${d * 20}%`).join(", ")})`;
@@ -23,7 +26,7 @@ export function LayersMenu({ layers, onChange }: { layers: Layers; onChange: (la
       <Popover.Portal>
         <Popover.Content align="end" sideOffset={12} collisionPadding={12} aria-label="Layers" className="glass-solid z-30 w-72 rounded-2xl p-2 outline-none">
           {NAMES.map(({ key, name, what }) => (
-            <button key={key} type="button" role="switch" aria-checked={layers[key]} onClick={() => onChange({ ...layers, [key]: !layers[key] })} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-white/6">
+            <button key={key} type="button" role="switch" aria-checked={layers[key]} onClick={() => onChange({ ...layers, [key]: !layers[key] })} className="flex w-full items-center gap-3 rounded-xl px-3 py-1.5 text-left hover:bg-white/6">
               <span className={cn("grid size-5 shrink-0 place-items-center rounded-md border", layers[key] ? "border-flow bg-flow text-obsidian" : "border-edge")}>{layers[key] && <Check className="size-3.5" strokeWidth={3} aria-hidden />}</span>
               <span className="text-sm"><span className="font-medium">{name}</span> <span className="text-muted">{what}</span></span>
             </button>
