@@ -403,6 +403,10 @@ export class Simulation {
     this.bestAt[i] = this.time;
     const seen = this.look(i, 360);
     if (this.kind[i] === TOURIST) { if (seen >= 0) this.adopt(i, seen); return; }
+    this.nearestKnown(i);
+  }
+  /** Sets out from the end of the way that is nearer to an exit this person believes in. */
+  private nearestKnown(i: number) {
     const goals = this.openings.filter((o) => !this.knowsClosed(i, o.node) && !(this.kind[i] === ELDERLY && this.plan.exits.get(o.node)!.kind === "escalator"));
     this.nearerEnd(i, (node) => Math.min(...goals.map((o) => this.metresTo(i, o.node)[node]!)));
   }
@@ -426,6 +430,19 @@ export class Simulation {
     this.head(i, this.to[i]!, this.from[i]!);
   }
 
+  /** A barrier has come into view. Whoever has no use for the way ahead any more turns round here, and not only at its end. */
+  private thinkAgain(i: number) {
+    const [from, to] = [this.from[i]!, this.to[i]!];
+    if (this.isCutOff(i, to)) return this.turnBack(i);
+    const goal = this.target[i]!;
+    if (this.kind[i] === TOURIST && goal < 0) {
+      if (!this.plan.exits.has(to) && this.plan.links[to]!.every((l) => l.to === from || this.isShut(i, l))) this.turnBack(i);
+      return;
+    }
+    if (goal >= 0) this.nearerEnd(i, (node) => this.metresTo(i, goal)[node]!);
+    else this.nearestKnown(i);
+    if (this.to[i] === from) this.wrong[i] = 1;
+  }
   private think(i: number) {
     const state = this.state[i]!;
     if (state === WAITING) { if (this.wait[i]! <= 0) this.setOff(i); return; }
@@ -442,7 +459,9 @@ export class Simulation {
   private perceive(i: number) {
     const state = this.state[i]!;
     if (state === WAITING) return;
+    const before = this.barred[i]!;
     const seen = this.look(i, MIND.fieldOfView);
+    if (this.barred[i]! & ~before && state !== HESITATING) this.thinkAgain(i);
     if (this.kind[i] !== TOURIST || seen < 0) return;
     if (state === HESITATING) return this.follow(i, seen);
     if (this.target[i]! >= 0 || this.plan.exits.has(this.to[i]!)) return;

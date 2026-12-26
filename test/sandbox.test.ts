@@ -114,6 +114,11 @@ describe("a simulation with closures", () => {
     expect(sim.out).toBe(sim.count);
     expect(sim.time).toBeLessThan(400);
   });
+  it("makes people turn round where they see the barrier, not at the end of a dead end", () => {
+    const barrier = corridorsOf(zurich).find((c) => c.id === "c-passage-bahnhofstrasse")!;
+    const time = (barred: string[]) => { const sim = finish(new Simulation(zurich, setup(zurich, { agents: 1000, barred }))); return sim.telemetry().t95!; };
+    expect(time([barrier.id])).toBeLessThan(time([]) * 1.4);
+  });
   it("closes a door in the middle of a run: nobody leaves there any more, and people learn it by seeing it", () => {
     const venue = PLANS.YIA_TERM;
     const sim = new Simulation(venue, setup(venue));
