@@ -1,0 +1,64 @@
+@import "tailwindcss";
+@import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource-variable/jetbrains-mono";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+
+  --color-obsidian: #06080d;
+  --color-raised: #0f1520;
+  --color-ink: #eef2f7;
+  --color-muted: #9aa8bc;
+  --color-line: rgb(255 255 255 / 0.08);
+  --color-edge: rgb(255 255 255 / 0.26);
+
+  /* One meaning each. Sky is what can be seen or pressed. */
+  --color-flow: #38bdf8;
+  --color-commuter: #22d3ee;
+  --color-tourist: #a78bfa;
+  --color-elderly: #fbbf24;
+  --color-green: #34d399;
+  --color-alert: #fb7185;
+  --color-alert-text: #fda4af;
+}
+
+@layer base {
+  * { border-color: var(--color-line); }
+  html { color-scheme: dark; background: var(--color-obsidian); }
+  body { color: var(--color-ink); font-family: var(--font-sans); line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { text-wrap: balance; line-height: 1.1; letter-spacing: -0.025em; font-weight: 600; }
+  p { text-wrap: pretty; }
+  button:not(:disabled), summary { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-flow); outline-offset: 2px; }
+  ::selection { background: var(--color-flow); color: var(--color-obsidian); }
+}
+
+/* Panels float over the plan. The layers of light at the top edge make them read as glass, not as boxes. */
+@utility glass {
+  background: linear-gradient(180deg, rgb(15 23 42 / 0.72), rgb(2 6 23 / 0.74));
+  border: 1px solid rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 20px 50px rgb(0 0 0 / 0.7);
+  backdrop-filter: blur(32px) saturate(150%);
+}
+@utility glass-solid {
+  background: #0f1520;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 24px 60px -12px rgb(0 0 0 / 0.9);
+}
+
+/* A number that was measured or simulated. */
+@utility num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+
+@utility quiet-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.18) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

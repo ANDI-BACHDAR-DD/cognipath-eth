@@ -1,0 +1,108 @@
+import { block, edges, exitNodes, junction, pillars, room } from "./build";
+import type { Exit, Venue } from "./types";
+
+// A schematic of the level below Zurich main station. Names and the way halls and passages connect follow the real ShopVille;
+// measures, pillars and the positions of signs are assumptions, not a survey.
+const exits: Exit[] = [
+  { id: "x-landesmuseum", label: "Landesmuseum", x: 126, y: 4, width: 10, is_blocked: false, kind: "street", outward_deg: 270 },
+  { id: "x-bahnhofquai", label: "Bahnhofquai", x: 174, y: 57, width: 8, is_blocked: false, kind: "street", outward_deg: 0 },
+  { id: "x-bahnhofstrasse", label: "Bahnhofstrasse", x: 91, y: 106, width: 12, is_blocked: false, kind: "street", outward_deg: 90 },
+  { id: "x-loewenstrasse", label: "Löwenstrasse", x: 14, y: 106, width: 9, is_blocked: false, kind: "street", outward_deg: 90 },
+  { id: "x-platform-3-4", label: "Platforms 3–4", x: 48, y: 22, width: 3, is_blocked: false, kind: "escalator", outward_deg: 270 },
+  { id: "x-haupthalle", label: "Main hall", x: 106, y: 22, width: 5, is_blocked: false, kind: "stairs", outward_deg: 270 },
+];
+
+export const ZURICH: Venue = {
+  code: "ZRH_HB", name: "Zurich HB Underground Concourse", place: "Zurich, Switzerland", width_meters: 180, height_meters: 110,
+  spaces: [
+    { id: "concourse", label: "Central concourse", kind: "hall", x: 40, y: 38, w: 100, h: 36 },
+    { id: "ticket-hall", label: "Ticket hall", kind: "room", x: 58, y: 14, w: 34, h: 24 },
+    { id: "passage-landesmuseum", label: "Passage Landesmuseum", kind: "passage", x: 120, y: 4, w: 12, h: 34 },
+    { id: "escalator-3-4", label: "Escalator 3–4", kind: "passage", x: 45, y: 22, w: 6, h: 16 },
+    { id: "stairs-haupthalle", label: "Stairs", kind: "passage", x: 102, y: 22, w: 8, h: 16 },
+    { id: "passage-bahnhofquai", label: "Passage Bahnhofquai", kind: "passage", x: 140, y: 52, w: 34, h: 10 },
+    { id: "passage-loewenstrasse-east", label: "Passage Löwenstrasse", kind: "passage", x: 8, y: 50, w: 32, h: 10 },
+    { id: "passage-loewenstrasse-south", label: "", kind: "passage", x: 8, y: 60, w: 12, h: 46 },
+    { id: "passage-bahnhofstrasse", label: "Passage Bahnhofstrasse", kind: "passage", x: 84, y: 74, w: 14, h: 32 },
+    { id: "halle-loewenstrasse", label: "Halle Löwenstrasse", kind: "hall", x: 40, y: 84, w: 32, h: 18 },
+    { id: "link-west", label: "", kind: "passage", x: 20, y: 88, w: 20, h: 9 },
+    { id: "link-centre", label: "", kind: "passage", x: 72, y: 88, w: 12, h: 9 },
+    { id: "halle-bahnhofplatz", label: "Halle Bahnhofplatz", kind: "hall", x: 104, y: 82, w: 34, h: 20 },
+    { id: "link-east", label: "", kind: "passage", x: 98, y: 87, w: 6, h: 10 },
+    { id: "link-north", label: "", kind: "passage", x: 122, y: 74, w: 10, h: 8 },
+  ],
+  walls: [
+    ...room(40, 38, 100, 36, { n: [[45, 51], [68, 82], [102, 110], [120, 132]], e: [[52, 62]], s: [[84, 98], [122, 132]], w: [[50, 60]] }),
+    ...room(58, 14, 34, 24, { s: false }),
+    ...room(120, 4, 12, 34, { n: [[121, 131]], s: false }),
+    ...room(45, 22, 6, 16, { n: [[46.5, 49.5]], s: false }),
+    ...room(102, 22, 8, 16, { n: [[103.5, 108.5]], s: false }),
+    ...room(140, 52, 34, 10, { e: [[53, 61]], w: false }),
+    ...room(8, 50, 32, 10, { e: false, s: [[8, 20]], w: false }),
+    ...room(8, 50, 12, 56, { n: false, e: [[50, 60], [88, 97]], s: [[9.5, 18.5]] }),
+    ...room(20, 88, 20, 9, { e: false, w: false }),
+    ...room(40, 84, 32, 18, { e: [[88, 97]], w: [[88, 97]] }),
+    ...room(72, 88, 12, 9, { e: false, w: false }),
+    ...room(84, 74, 14, 32, { n: false, e: [[87, 97]], s: [[85, 97]], w: [[88, 97]] }),
+    ...room(98, 87, 6, 10, { e: false, w: false }),
+    ...room(104, 82, 34, 20, { n: [[122, 132]], w: [[87, 97]] }),
+    ...room(122, 74, 10, 8, { n: false, s: false }),
+    // Ticket counters, the Information Cube, the espresso bar, the fountain.
+    ...block(60, 16, 30, 3, "counter"), ...block(81, 55, 4, 4), ...block(113, 55.5, 6, 3, "counter"), ...block(115.5, 98, 3, 3, "counter"),
+    ...pillars(1.4, [[62, 43], [98, 43], [113, 43], [134, 43], [62, 57], [98, 57], [134, 57], [62, 70], [80, 70], [104, 70], [115, 70], [134, 70], [48, 87], [64, 87], [48, 98.5], [64, 98.5], [112, 86], [134, 86], [134, 98]]),
+  ],
+  exits,
+  landmarks: [
+    { id: "meeting-point-clock", name: "Meeting Point Clock", x: 91, y: 57, visual_salience: 0.92, structural_salience: 0.95 },
+    { id: "information-cube", name: "Information Cube", x: 83, y: 57, visual_salience: 0.74, structural_salience: 0.8 },
+    { id: "espresso-bar", name: "Espresso Bar", x: 116, y: 57, visual_salience: 0.58, structural_salience: 0.62 },
+    { id: "ticket-counters", name: "Ticket Counters", x: 75, y: 17.5, visual_salience: 0.5, structural_salience: 0.35 },
+    { id: "zueri-fountain", name: "Züri Fountain", x: 117, y: 99.5, visual_salience: 0.69, structural_salience: 0.44 },
+  ],
+  signage: [
+    { id: "s-01", label: "Bahnhofstrasse", target_exit_id: "x-bahnhofstrasse", x: 91, y: 73, angle_deg: 270, range_m: 20 },
+    { id: "s-02", label: "Landesmuseum", target_exit_id: "x-landesmuseum", x: 126, y: 39, angle_deg: 90, range_m: 20 },
+    { id: "s-03", label: "Bahnhofquai", target_exit_id: "x-bahnhofquai", x: 139, y: 57, angle_deg: 180, range_m: 20 },
+    { id: "s-04", label: "Löwenstrasse", target_exit_id: "x-loewenstrasse", x: 41, y: 55, angle_deg: 0, range_m: 16 },
+    { id: "s-05", label: "Gleis 3–4", target_exit_id: "x-platform-3-4", x: 48, y: 39, angle_deg: 90, range_m: 18 },
+    { id: "s-06", label: "Haupthalle", target_exit_id: "x-haupthalle", x: 106, y: 39, angle_deg: 90, range_m: 15 },
+    { id: "s-07", label: "Bahnhofstrasse", target_exit_id: "x-bahnhofstrasse", x: 85, y: 92, angle_deg: 180, range_m: 18 },
+    { id: "s-08", label: "Löwenstrasse", target_exit_id: "x-loewenstrasse", x: 21, y: 92, angle_deg: 0, range_m: 22 },
+    { id: "s-09", label: "Bahnhofstrasse", target_exit_id: "x-bahnhofstrasse", x: 103, y: 92, angle_deg: 0, range_m: 26 },
+    { id: "s-10", label: "Löwenstrasse", target_exit_id: "x-loewenstrasse", x: 14, y: 98, angle_deg: 270, range_m: 26 },
+  ],
+  graph: {
+    nodes: [
+      junction("west-gate", 36, 55, "West gate", 3), junction("escalator-foot", 48, 52, "Foot of escalator 3–4", 8),
+      junction("ticket-gate", 75, 50, "Ticket hall entrance", 14), junction("clock-north", 91, 50, "Clock, north side", 14),
+      junction("stairs-foot", 106, 50, "Foot of the main hall stairs", 10), junction("north-east", 126, 50, "Landesmuseum junction", 7),
+      junction("west-south", 56, 64, "Concourse south-west", 6), junction("cube", 75, 64, "Information Cube", 9),
+      junction("clock-south", 91, 64, "Clock, south side", 11), junction("east-south", 127, 64, "Concourse south-east", 6),
+      junction("east-gate", 144, 57, "East gate", 3), junction("ticket-hall", 75, 26, "Ticket hall", 10),
+      junction("landesmuseum-passage", 126, 30, "Passage Landesmuseum", 3), junction("bahnhofstrasse-top", 91, 80, "Passage Bahnhofstrasse", 5),
+      junction("bahnhofstrasse-cross", 91, 92, "Crossing below Bahnhofplatz", 6), junction("loewenstrasse-corner", 14, 55, "Löwenstrasse corner", 3),
+      junction("loewenstrasse-cross", 14, 92, "Löwenstrasse crossing", 3), junction("halle-loewenstrasse", 56, 92, "Halle Löwenstrasse", 9),
+      junction("halle-bahnhofplatz", 127, 92, "Halle Bahnhofplatz", 11),
+      ...exitNodes(exits),
+    ],
+    edges: edges([
+      ["escalator-foot", "x-platform-3-4", 5], ["escalator-foot", "west-gate", 8], ["escalator-foot", "ticket-gate", 9], ["escalator-foot", "west-south", 8],
+      ["ticket-gate", "ticket-hall", 10], ["ticket-gate", "clock-north", 9], ["ticket-gate", "cube", 7], ["clock-north", "stairs-foot", 9], ["clock-north", "clock-south", 7],
+      ["stairs-foot", "x-haupthalle", 6], ["stairs-foot", "north-east", 9], ["north-east", "landesmuseum-passage", 10], ["landesmuseum-passage", "x-landesmuseum", 10],
+      ["north-east", "east-south", 7], ["north-east", "east-gate", 6], ["east-south", "east-gate", 6], ["east-gate", "x-bahnhofquai", 8],
+      ["west-south", "cube", 8], ["cube", "clock-south", 8], ["clock-south", "east-south", 8], ["clock-south", "bahnhofstrasse-top", 11],
+      ["bahnhofstrasse-top", "bahnhofstrasse-cross", 12], ["bahnhofstrasse-cross", "x-bahnhofstrasse", 12], ["bahnhofstrasse-cross", "halle-loewenstrasse", 7],
+      ["halle-loewenstrasse", "loewenstrasse-cross", 7], ["loewenstrasse-cross", "loewenstrasse-corner", 10], ["loewenstrasse-cross", "x-loewenstrasse", 9],
+      ["loewenstrasse-corner", "west-gate", 8], ["bahnhofstrasse-cross", "halle-bahnhofplatz", 8], ["halle-bahnhofplatz", "east-south", 8],
+    ]),
+  },
+  scenarios: [
+    { tag: "BASELINE", name: "Baseline signs", description: "Every exit is open, with the ten signs of the plan.", added_signs: [], blocked_exits: [] },
+    { tag: "INTERVENTION", name: "Two more signs", description: "Two signs are added in the middle of the concourse, where visitors from the ticket hall find nothing to read.", blocked_exits: [], added_signs: [
+      { id: "n-01", label: "Haupthalle", target_exit_id: "x-haupthalle", x: 93, y: 47, angle_deg: 170, range_m: 24 },
+      { id: "n-02", label: "Bahnhofstrasse", target_exit_id: "x-bahnhofstrasse", x: 88, y: 67, angle_deg: 185, range_m: 34 },
+    ] },
+    { tag: "EMERGENCY_CLOSURE", name: "Escalator 3–4 closed", description: "The escalator to platforms 3 and 4 is shut. Nobody is told, so people find out when they see it.", added_signs: [], blocked_exits: ["x-platform-3-4"] },
+  ],
+  agents: 1000, mix: { commuter: 40, tourist: 40, elderly: 20 },
+};
