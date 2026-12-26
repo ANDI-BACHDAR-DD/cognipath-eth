@@ -8,7 +8,7 @@ import { compare, type MetricKey } from "./compare";
 const METRICS: readonly { key: MetricKey; name: string; unit: string; digits: number; hint: string }[] = [
   { key: "t95_seconds", name: "95% are out after", unit: "s", digits: 0, hint: "T95: the time until 95% of the people have left the building" },
   { key: "mean_evac_seconds", name: "Mean way out", unit: "s", digits: 0, hint: "The mean time from the alarm to the exit" },
-  { key: "wrong_turn_rate_pct", name: "Wrong turns", unit: "%", digits: 1, hint: "People who at least once walked away from their exit or towards a closed one" },
+  { key: "wrong_turn_rate_pct", name: "Wrong turns", unit: "%", digits: 1, hint: "People who at least once walked to a closed exit, away from the one they were looking for, or had to turn back" },
   { key: "hesitation_rate_pct", name: "Stopped to look", unit: "%", digits: 1, hint: "People who stood still at a junction because they saw nothing to go by" },
   { key: "peak_density_pax_m2", name: "Peak density", unit: "/m²", digits: 2, hint: "The fullest four metres of any path. Directly at a door it is higher than this mean" },
   { key: "mean_cognitive_load", name: "Cognitive load", unit: "of 10", digits: 2, hint: "Effort per decision: slots of instruction after Duckham and Kulik (2003), halved where something guides" },

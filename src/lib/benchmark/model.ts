@@ -222,9 +222,14 @@ export function simulate(venue: Venue, p: Prepared, seed: number): Outcome {
       }
     }
     if (next < 0) next = who.from;
-    // A wrong turn leads away from the exit one is looking for, or, without one in mind, away from the nearest open exit.
-    const metres = who.target >= 0 && !p.closed.has(who.target) ? p.toExit.get(who.target)! : p.toOpen;
-    if (metres[next]! > metres[at]! + 1 || p.closed.has(next)) who.wrong = true;
+    // A wrong turn leads to a closed exit, or away from the exit one is looking for, or, without one in mind, away from the
+    // nearest open one. People who know the building may prefer another exit, so for them only turning back counts.
+    if (p.closed.has(next)) who.wrong = true;
+    else if (who.kind !== "tourist") who.wrong ||= who.decisions > 0 && next === who.from;
+    else {
+      const metres = who.target >= 0 && !p.closed.has(who.target) ? p.toExit.get(who.target)! : p.toOpen;
+      if (metres[next]! > metres[at]! + 1) who.wrong = true;
+    }
     // Being guided halves the effort. The index is capped at 10.
     who.load += Math.min(10, p.slots(who.from, at, next) * (guided ? 0.5 : 1));
     who.decisions++;

@@ -73,6 +73,13 @@ describe("the reference model", () => {
     expect(once(signed).meanEvac).toBeLessThan(once(strangers).meanEvac);
   });
 
+  it("does not call it a wrong turn when someone who knows the building prefers another exit", () => {
+    for (const code of VENUES) for (const mix of [{ commuter: 100, tourist: 0, elderly: 0 }, { commuter: 0, tourist: 0, elderly: 100 }]) {
+      expect(once({ ...PLANS[code], mix }, PLANS[code].scenarios[0]).wrongPct).toBe(0);
+    }
+    expect(once({ ...PLANS.ZRH_HB, mix: { commuter: 100, tourist: 0, elderly: 0 } }, PLANS.ZRH_HB.scenarios[2]).wrongPct).toBeGreaterThan(5);
+  });
+
   it("does not read the back of a sign, nor one behind a wall", () => {
     const sign = { id: "s", label: "Exit", target_exit_id: "door", x: 30, y: 5, angle_deg: 180, range_m: 25 };
     const readers = (s: typeof sign, walls = corridor().walls) => prepare(corridor({ signage: [s], walls }), nothing).readable.map((r) => r.length);

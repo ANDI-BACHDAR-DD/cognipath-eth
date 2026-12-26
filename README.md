@@ -14,14 +14,14 @@ How do people who do not know a building find their way out of it? Most evacuati
 
 | Building | Scenario | T95 | Wrong turns | Stopped to look | Peak density |
 |---|---|---|---|---|---|
-| Zurich HB | Baseline | 128 ± 3 s | 6.0 ± 0.7% | 27.0 ± 1.1% | 1.12 ± 0.13 /m² |
-| Zurich HB | Two more signs | 109 ± 2 s | 3.8 ± 0.6% | 23.3 ± 0.9% | 1.23 ± 0.14 /m² |
+| Zurich HB | Baseline | 128 ± 3 s | 3.7 ± 0.6% | 27.0 ± 1.1% | 1.12 ± 0.13 /m² |
+| Zurich HB | Two more signs | 109 ± 2 s | 1.4 ± 0.5% | 23.3 ± 0.9% | 1.23 ± 0.14 /m² |
 | Zurich HB | Escalator 3–4 closed | 162 ± 4 s | 19.7 ± 1.5% | 28.6 ± 1.0% | 2.02 ± 0.45 /m² |
 | Yogyakarta YIA | Baseline | 160 ± 4 s | 10.7 ± 0.8% | 34.3 ± 1.1% | 1.01 ± 0.12 /m² |
 | Yogyakarta YIA | Two more signs | 128 ± 3 s | 8.9 ± 0.8% | 27.3 ± 1.4% | 1.12 ± 0.12 /m² |
 | Yogyakarta YIA | Doors 2 and 3 closed | 240 ± 10 s | 20.0 ± 1.3% | 41.6 ± 0.8% | 0.84 ± 0.09 /m² |
 
-T95 is the time until 95% have left. A wrong turn leads away from the exit a person is looking for, or towards a closed one. The added signs shorten T95 in both buildings, and in both they raise the peak density slightly, because more people choose the same door. Wrong turns are rare in the baseline too, since only first-time visitors can get lost.
+T95 is the time until 95% have left. A wrong turn leads to a closed exit or away from the exit a visitor is looking for. For people who know the building, having to turn back counts. The added signs shorten T95 in both buildings, and in both they raise the peak density slightly. With every exit open only first-time visitors can take a wrong turn, so compare that rate with their share of the crowd: 40% in Zurich and 50% in Yogyakarta.
 
 `npm run benchmarks` writes the same file again, and CI fails if it does not.
 
@@ -113,14 +113,15 @@ You need Node.js 22, PostgreSQL 16 or later for the tests, and a Supabase projec
 
 ```bash
 npm install
-cp .env.example .env.local    # then fill it in
+npm run setup -- https://<project-ref>.supabase.co <publishable key>
 npm run dev
 npm test                      # against a throwaway database built from the real migrations
 ```
 
-1. Run the files in `supabase/migrations` in order.
-2. Give the app's role a password: `alter role cognipath_app password '…'`, and put it in `DATABASE_URL`.
-3. For the demo button, run `supabase/demo.sql` with a bcrypt hash of a password, and set that password as `DEMO_PASSWORD`. The first demo login fills in both buildings.
+1. In the Supabase SQL editor, run the files in `supabase/migrations` in order.
+2. `npm run setup` makes two random passwords on your computer. It writes them to `.env.local`, and their hashes to `supabase/setup.local.sql`. Run that file in the SQL editor as well. Neither file is committed.
+3. Open `/api/health`. It says whether the app reaches the database in the right role.
+4. Press "Open the live demo". The first time, that fills in both buildings if they are missing.
 
 | Variable | Needed | What for |
 |---|---|---|

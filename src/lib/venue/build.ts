@@ -26,7 +26,9 @@ export function room(x: number, y: number, w: number, h: number, sides: { n?: Si
 }
 /** A closed block in the floor: a kiosk, a counter, a statue's base. */
 export const block = (x: number, y: number, w: number, h: number, kind: WallKind = "partition") => room(x, y, w, h, {}, 0.2, kind);
-export const pillars = (size: number, at: readonly (readonly [x: number, y: number])[]) => at.flatMap(([x, y]) => room(x - size / 2, y - size / 2, size, size, {}, 0.2, "pillar"));
+const mm = (metres: number) => Math.round(metres * 1000) / 1000;
+export const pillars = (size: number, at: readonly (readonly [x: number, y: number])[]) =>
+  at.flatMap(([x, y]) => room(x - size / 2, y - size / 2, size, size, {}, 0.2, "pillar")).map((w) => ({ ...w, x1: mm(w.x1), y1: mm(w.y1), x2: mm(w.x2), y2: mm(w.y2) }));
 
 export const junction = (id: string, x: number, y: number, label: string, occupancy: number): NavNode => ({ id, x, y, kind: "junction", label, occupancy });
 export const exitNodes = (exits: readonly Exit[]): NavNode[] => exits.map((e) => ({ id: e.id, x: e.x, y: e.y, kind: "exit", label: e.label, occupancy: 0 }));
