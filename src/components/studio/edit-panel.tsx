@@ -1,6 +1,6 @@
 "use client";
 
-import { Landmark as LandmarkIcon, RotateCcw, Signpost, Trash2, Undo2 } from "lucide-react";
+import { Landmark as LandmarkIcon, FlaskConical, RotateCcw, Signpost, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useId, useRef, type PointerEvent, type ReactNode, type RefObject } from "react";
 import type { Item, PlanHandle, Selection } from "@/components/plan/types";
 import { Button } from "@/components/ui/button";
@@ -24,7 +24,7 @@ export type EditProps = {
   onSelect: (selection: Selection) => void;
   onSign: (id: string, change: Partial<Sign>, about?: string) => void;
   onLandmark: (id: string, change: Partial<Landmark>, about?: string) => void;
-  onRemove: (id: string) => void; onToggle: (kind: "exit" | "corridor", id: string) => void; onUndo: () => void; onReset: () => void;
+  onRemove: (id: string) => void; onToggle: (kind: "exit" | "corridor", id: string) => void; onUndo: () => void; onReset: () => void; onMeasure: () => void;
 };
 
 /** A thing to drag onto the plan. Pressing it without dragging puts it in the middle, which also works from the keyboard. */
@@ -72,7 +72,7 @@ function Switch({ name, on, onChange }: { name: string; on: boolean; onChange: (
 }
 
 export function EditPanel(props: EditProps) {
-  const { venue, draft, corridors, selection, plan, changed, canUndo, message, fresh, onAdd, onSelect, onSign, onLandmark, onRemove, onToggle, onUndo, onReset } = props;
+  const { venue, draft, corridors, selection, plan, changed, canUndo, message, fresh, onAdd, onSelect, onSign, onLandmark, onRemove, onToggle, onUndo, onReset, onMeasure } = props;
   const nameId = useId();
   const inspector = useRef<HTMLDivElement>(null);
   const sign = selection?.kind === "sign" ? draft.signs.find((s) => s.id === selection.id) : undefined;
@@ -135,10 +135,10 @@ export function EditPanel(props: EditProps) {
         </ul>
       </section>
 
-      <div className="flex gap-2 border-t pt-4">
+      <div className="border-t pt-4"><Button size="sm" className="mb-2 h-10 w-full" onClick={onMeasure}><FlaskConical aria-hidden />Measure this plan</Button><div className="flex gap-2">
         <Button variant="outline" size="sm" className="flex-1" disabled={!canUndo} onClick={onUndo}><Undo2 aria-hidden />Undo</Button>
         <Button variant="outline" size="sm" className="flex-1" disabled={!changed} onClick={onReset}><RotateCcw aria-hidden />As it was</Button>
-      </div>
+      </div></div>
     </div>
   );
 }

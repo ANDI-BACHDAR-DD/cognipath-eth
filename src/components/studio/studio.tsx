@@ -1,7 +1,8 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronDown, ChevronLeft, ChevronRight, Eye, ListTree, Rows3 } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Eye, FlaskConical, ListTree, Rows3 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { Logo } from "@/components/logo";
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Segments } from "@/components/ui/segments";
 import { prepare } from "@/lib/benchmark/model";
 import { corridorsOf, cutOff } from "@/lib/closures";
+import type { Experiment, Setup } from "@/lib/experiment/types";
 import { createRouter } from "@/lib/routes";
 import { Simulation } from "@/lib/sim/engine";
 import type { Studio as StudioData } from "@/lib/studio";
@@ -22,6 +24,7 @@ import { createPlacer, type Place } from "@/lib/venue/place";
 import { VENUES, type Landmark, type Point, type Sign, type VenueCode } from "@/lib/venue/types";
 import { MOST_LANDMARKS, MOST_SIGNS, useDraft } from "./draft";
 import { EditPanel } from "./edit-panel";
+import { useExperiments } from "./experiments";
 import { LayersMenu } from "./layers-menu";
 import { Metrics } from "./metrics";
 import { SPRING } from "./motion";
@@ -32,6 +35,9 @@ import { RoutesPanel } from "./routes-panel";
 import { elderlyOf, RunsPanel, type Population } from "./runs-panel";
 import { Timeline } from "./timeline";
 
+/** The charts are only fetched when someone wants to compare. */
+const CompareDrawer = dynamic(() => import("./compare-drawer"), { ssr: false });
+
 const WIDE = "(min-width: 64rem)";
 const useWide = () => useSyncExternalStore((change) => { const m = window.matchMedia(WIDE); m.addEventListener("change", change); return () => m.removeEventListener("change", change); }, () => window.matchMedia(WIDE).matches, () => true);
 const venueOptions = VENUES.map((value) => ({ value, name: SHORT_NAMES[value] }));
@@ -41,7 +47,7 @@ type Mode = (typeof MODES)[number]["value"];
 /** A pair of places for each building where the two routes differ. */
 const FIRST_ROUTE: Record<VenueCode, [from: string, to: string]> = { ZRH_HB: ["halle-loewenstrasse", "x-landesmuseum"], YIA_TERM: ["north-4", "x-door-2"] };
 
-export function Studio({ data }: { data: StudioData }) {
+export function Studio({ data, saved }: { data: StudioData; saved: Experiment[] | null }) {
   const { venue, runs } = data;
   const router = useRouter();
   const wide = useWide();
@@ -57,7 +63,7 @@ export function Studio({ data }: { data: StudioData }) {
   const [mode, setMode] = useState<Mode>("crowd");
 
   const run = runs.find((r) => r.id === runId) ?? runs[0]!;
-  const { draft, change, undo, reset, changed, canUndo } = useDraft(run);
+  const { draft, change, undo, reset, changed, canUndo, load } = useDraft(run);
   const [message, setMessage] = useState<string | null>(null);
   const corridors = useMemo(() => corridorsOf(venue), [venue]);
   const [population, setPopulation] = useState<Population>({ agents: run.agents, commuter: run.commuter, tourist: run.tourist, seed: 1 });
@@ -132,6 +138,20 @@ export function Studio({ data }: { data: StudioData }) {
     change((d) => ({ ...d, ...next }));
   };
 
+  // ---------------------------------------------------------------------------------------------------------------- experiments
+  const experiments = useExperiments(venue, runs, saved);
+  const [comparing, setComparing] = useState<"never" | "open" | "closed">("never");
+  const [versus, setVersus] = useState({ a: runs[0]!.id, b: (runs[1] ?? runs[0]!).id });
+  const setup: Setup = { agents: population.agents, commuter: population.commuter, tourist: population.tourist, elderly: elderlyOf(population), signs, landmarks, blocked, barred };
+  const count = (n: number, word: string) => (n ? `${n} ${word}${n === 1 ? "" : "s"}` : "");
+  const suggested = changed ? [count(signs.length, "added sign"), count(landmarks.length, "added landmark"), blocked.length + barred.length ? `${blocked.length + barred.length} closed` : ""].filter(Boolean).join(", ") || "No added signs" : run.name;
+  const showExperiment = (e: Experiment) => {
+    setRunId(runs[0]!.id);
+    load({ signs: e.signs, landmarks: e.landmarks, blocked: e.blocked, barred: e.barred });
+    setPopulation({ agents: e.agents, commuter: e.commuter, tourist: e.tourist, seed: e.metrics.replicas[0]?.seed ?? 1 });
+    setSelection(null); setFollow(null); setMessage(null); setPlaying(false); setComparing("closed");
+  };
+
   // --------------------------------------------------------------------------------------------------------------------- routes
   const [[from, to], setRoute] = useState(FIRST_ROUTE[venue.code]);
   const [picking, setPicking] = useState<string | null>(null);
@@ -198,7 +218,7 @@ export function Studio({ data }: { data: StudioData }) {
   const runsPanel = <RunsPanel runs={runs} run={run} changed={changed} onRun={chooseRun} population={population} onPopulation={(p) => { setPopulation(p); setFollow(null); }} />;
   const modePanel = mode === "crowd" ? runsPanel : mode === "edit" ? (
     <EditPanel venue={venue} draft={draft} corridors={corridors} selection={selection} plan={plan} changed={changed} canUndo={canUndo} message={message} fresh={fresh} onAdd={add} onSelect={choose}
-      onSign={editSign} onLandmark={editLandmark} onRemove={remove} onToggle={toggle} onUndo={undo} onReset={() => { reset(run); setMessage(null); }} />
+      onSign={editSign} onLandmark={editLandmark} onRemove={remove} onToggle={toggle} onUndo={undo} onReset={() => { reset(run); setMessage(null); }} onMeasure={() => setComparing("open")} />
   ) : <RoutesPanel venue={venue} from={from} to={to} pair={pair} onChange={(a, b) => { setPicking(null); setRoute([a, b]); }} onExample={nextExample} />;
   const person = follow === null ? null : (report?.portrait ?? null);
   const planPanel = person ? <PersonCard person={person} onClose={() => setFollow(null)} /> : (
@@ -223,6 +243,7 @@ export function Studio({ data }: { data: StudioData }) {
         <Logo short />
         <Segments label="Building" value={target} options={venueOptions} onChange={goTo} className="mx-auto max-sm:[&_button]:px-2.5 lg:absolute lg:left-1/2 lg:-translate-x-1/2" />
         <div className="flex items-center lg:ml-auto">
+          <Button variant="ghost" size="sm" className="max-sm:hidden" onClick={() => setComparing("open")}><FlaskConical aria-hidden />Experiments{experiments.running && <span className="num text-flow">{experiments.running.done}/{experiments.running.total}</span>}</Button>
           <LayersMenu layers={layers} onChange={setLayers} />
           {data.builtIn ? <span className="mx-2 hidden text-sm text-elderly xl:block" title="The database did not answer. The plans and benchmarks shown are the ones that ship with the app.">Built-in copy</span> : <span className="mx-2 hidden max-w-40 truncate text-sm text-muted xl:block">{data.name}</span>}
           <SignOut />
@@ -248,10 +269,11 @@ export function Studio({ data }: { data: StudioData }) {
             <Button variant="ghost" size="icon" aria-expanded={sheet} aria-label={sheet ? "Fold the panel" : "Unfold the panel"} onClick={() => setSheet(!sheet)}><ChevronDown className={cn("transition-transform", !sheet && "rotate-180")} /></Button>
           </div>
           <div key={tab} className="quiet-scroll min-h-0 flex-1 overflow-y-auto px-5 pt-2 pb-6" inert={!sheet}>
-            {tab === "results" ? <div className="space-y-6">{metrics}{timeline}</div> : tab === "plan" ? planPanel : modePanel}
+            {tab === "results" ? <div className="space-y-6">{metrics}{timeline}<Button variant="outline" size="sm" className="w-full" onClick={() => setComparing("open")}><FlaskConical aria-hidden />Compare experiments</Button></div> : tab === "plan" ? planPanel : modePanel}
           </div>
         </motion.section>
       )}
+      {comparing !== "never" && <CompareDrawer open={comparing === "open"} onOpen={(open) => setComparing(open ? "open" : "closed")} venueName={venue.name} setup={setup} suggested={suggested} experiments={experiments} pair={versus} onPair={setVersus} onShow={showExperiment} />}
     </main>
   );
 }

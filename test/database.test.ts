@@ -111,6 +111,58 @@ describe("row-level security", () => {
   });
 });
 
+describe("experiments", () => {
+  const run = (change: object = {}) => ({ name: "Two signs", tag: "INTERVENTION", agents: 500, commuter: 40, tourist: 40, elderly: 20, signs: [{ id: "new-1" }], landmarks: [{ id: "new-2" }], blocked: ["x-haupthalle"], barred: ["c-link-west"], metrics, ...change });
+  const call = async <T>(actor: Actor, query: ReturnType<typeof sql>) => (await asUser(actor, (tx) => tx.execute<{ r: T }>(query)))[0]!.r;
+  const store = (actor: Actor, change: object = {}) => call<{ id: string }>(actor, sql`select public.cognipath_save_experiment('ZRH_HB', ${JSON.stringify(run(change))}::jsonb) as r`);
+  const list = (actor: Actor, code = "ZRH_HB") => call<{ id: string; name: string }[]>(actor, sql`select public.cognipath_experiments(${code}) as r`);
+  const drop = (actor: Actor, id: string) => call<boolean>(actor, sql`select public.cognipath_delete_experiment(${id}) as r`);
+
+  it("come back as they were saved, for their building and their owner only", async () => {
+    const carla = await signUp();
+    const { id } = await store(carla);
+    expect(await list(carla)).toEqual([expect.objectContaining({ ...run(), id })]);
+    expect(await list(carla, "YIA_TERM")).toEqual([]);
+    expect(await list(budi)).toEqual([]);
+    expect(await drop(budi, id)).toBe(false);
+    expect(await drop(carla, id)).toBe(true);
+    expect(await list(carla)).toEqual([]);
+  });
+  it("of one demo visitor stay hidden from the next, and disappear after a day", async () => {
+    const { id } = await store(visit("s1"));
+    expect((await list(visit("s1"))).map((r) => r.id)).toEqual([id]);
+    expect(await list(visit("s2"))).toEqual([]);
+    await admin`update cognipath.experiment_runs set created_at = now() - interval '25 hours' where id = ${id}`;
+    await store(visit("s2"));
+    expect(await list(visit("s1"))).toEqual([]);
+    expect(await list(visit("s2"))).toHaveLength(1);
+  });
+  it("of the demo account never pile up beyond 300, and those of members are left alone", async () => {
+    const member = await signUp();
+    const { id: kept } = await store(member);
+    await admin`update cognipath.experiment_runs set created_at = now() - interval '9 days' where id = ${kept}`;
+    await admin`insert into cognipath.experiment_runs (owner_id, session_key, venue_id, name, scenario_tag, engine, agent_count, commuter_pct, tourist_pct, elderly_pct, metrics_summary)
+      select ${demo}, 'flood-' || n, ${venueId("ZRH_HB")}, 'Flood', 'BASELINE', 'SOCIAL_FORCE', 500, 40, 40, 20, ${admin.json(metrics as never)} from generate_series(1, 400) n`;
+    await store(visit("s3"));
+    expect((await admin`select count(*)::int n from cognipath.experiment_runs where owner_id = ${demo}`)[0]!.n).toBe(300);
+    expect(await list(member)).toHaveLength(1);
+  });
+  it("have a limit for each person, and refuse nonsense", async () => {
+    const dewi = await signUp();
+    expect(await failsWith(store(dewi, { elderly: 50 }))).toBe(CHECK);
+    expect(await failsWith(store(dewi, { metrics: {} }))).toBe(CHECK);
+    expect(await failsWith(store(dewi, { name: "x".repeat(90_000) }))).toBe("54000");
+    for (let i = 0; i < 60; i++) await store(dewi);
+    expect(await failsWith(store(dewi))).toBe("53400");
+  });
+  it("cannot be used to delete a benchmark, or by someone who is not signed in", async () => {
+    expect(await drop(anna, benchmarkId("ZRH_HB", "BASELINE"))).toBe(false);
+    for (const f of ["cognipath_experiments('ZRH_HB')", "cognipath_save_experiment('ZRH_HB', '{}')", "cognipath_delete_experiment(gen_random_uuid())"]) {
+      expect(await failsWith(admin.begin(async (tx) => { await tx.unsafe("set local role anon"); await tx.unsafe(`select public.${f}`); }))).toBe(DENIED);
+    }
+  });
+});
+
 describe("the database itself", () => {
   it("refuses a population that does not add up, and results without their numbers", async () => {
     expect(await failsWith(save(anna, { mix: [40, 40, 30] }))).toBe(CHECK);

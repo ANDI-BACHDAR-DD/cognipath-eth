@@ -10,9 +10,10 @@ How do people who do not know a building find their way out of it? Most evacuati
 - Choose the scenario with a closed exit. Nobody is told. Watch when they find out.
 - Change the crowd with the sliders. With 100% first-time visitors the signs matter most.
 - **Edit:** drag a sign or a landmark onto the plan, turn it by its handle, and see at once from where it can be read. Close an exit or a corridor while the crowd is moving.
+- **Experiments:** measure your version of the plan on ten crowds, save it, and set two experiments side by side. The table goes into a paper as LaTeX or CSV.
 - **Routes:** press two places and compare the shortest way with the one that is easiest to describe.
 
-**Status: phase 3 of 4.** In place: both plans, the database with row-level security, sign-in and the demo, the social force simulation with isovists and working memory, the route comparator, and the sandbox for signs, landmarks and closures. Next: saving experiments, comparing two of them side by side, and export to LaTeX and CSV.
+**Status: complete.** All four phases of the specification are in place.
 
 **How far to trust it.** The plans are schematics after the real buildings, not surveys. The model rests on published relations and on assumptions that are listed below, and it has not been validated against an observed evacuation. Use it to compare designs with each other, never as a safety assessment. An independent project, not affiliated with ETH Zurich, SBB or the airport.
 
@@ -30,7 +31,7 @@ How do people who do not know a building find their way out of it? Most evacuati
 | Yogyakarta YIA | Doors 2 and 3 closed | 233 ± 10 s | 240 ± 10 s | 16.3 ± 0.8% | 20.0 ± 1.3% | 1.7 ± 0.1 /m² |
 
 - **Yogyakarta:** both models find that two signs in front of security shorten the evacuation.
-- **Zurich:** they disagree. The signs cut wrong turns by more than half in both, but only the graph model turns that into a much shorter T95. In the simulation, once the signs hang, the last 5% inside are mostly slow walkers, whom no sign makes faster.
+- **Zurich:** they disagree. On the same ten crowds the simulation finds a gain of 2.3 s (95% interval 0.4 to 4.3 s), the graph model one of 19 s. The signs cut wrong turns by more than half in both, but only the graph model turns that into a much shorter T95. In the simulation, once the signs hang, the last 5% inside are mostly slow walkers, whom no sign makes faster.
 - **Closures** cost the most time in both models and both buildings.
 
 A wrong turn leads to a closed exit or away from the exit a visitor is looking for. For people who know the building, having to turn back counts.
@@ -103,6 +104,18 @@ $w$ is the number of slots that the instruction for going from way $e$ to way $e
 
 The time for a first visit is walking at 1.15 m/s plus a stop at each junction where no sign points the right way. The simplest way is not always the faster one.
 
+## Experiments
+
+![A closed passage against the baseline](docs/experiments.webp)
+
+One crowd is an anecdote, so an experiment runs 5, 10 or 20 of them, on as many threads as the device can spare. Every experiment uses the same seeds. Two experiments with the same number of people in the same mix and the same number of crowds therefore differ in the building and not in who happened to be there, and each crowd is compared with itself:
+
+$$\bar d \pm t_{0.975,\,n-1}\,\frac{s_d}{\sqrt n},\qquad d_k = y_k^B - y_k^A$$
+
+Otherwise the interval is Welch's. When it contains zero, the app says "within chance". If one crowd never gets out within 20 minutes, there is no T95 instead of a flattering mean. The interval tells how sure the simulation is of its own answer, not how close it is to a real evacuation. The code is in `src/lib/experiment`.
+
+In the demo account, what a visitor saves is hidden from the others and deleted after a day.
+
 ## The graph model
 
 A second, simpler opinion. People are individuals, but they move along the edges of the navigation graph and not freely on the floor. There are no body forces. That makes it quick and easy to check. The code is in `src/lib/benchmark/model.ts`.
@@ -152,7 +165,7 @@ Coordinates are metres from the north-west corner, x to the east and y to the so
 | Table | What it holds |
 |---|---|
 | `venues` | A building: walls, floors, exits, landmarks, signs and the navigation graph. Everyone signed in reads it, only the seeder writes it |
-| `experiment_runs` | A run: population, added signs, closed exits, results, and which model made them. The six benchmarks belong to nobody |
+| `experiment_runs` | A run: population, added signs and landmarks, closed exits and corridors, results crowd by crowd, and which model made them. The six benchmarks belong to nobody |
 | `profiles` | Name and email |
 
 The app reads through Supabase's Data API with the token of whoever is signed in, and row-level security decides what that person gets. So the deployment holds no database password and no service key: everything in `src/lib/config.ts` is public by design, the password of the demo account included. Visitors of the demo share that account, and the policies keep them out of each other's work. If the database does not answer, the studio opens with the plans that ship with the app, and says so.
@@ -166,7 +179,8 @@ The app reads through Supabase's Data API with the token of whoever is signed in
 | Next.js 15 | Next.js 16 | The current stable version, within "15+" |
 | Click a corridor or exit to close it | Click it, then press "Close it now", or use the switches under Edit | A slip on the plan would otherwise change a running experiment |
 | One engine | Two models of the same evacuation | Where they disagree, a result hangs on the way of modelling, and that is worth knowing |
-| Venue columns as listed | Also `place`, `spaces_json` and `dataset_version` | Floors and their names have to be drawn, and the seeder has to know what to replace |
+| An A/B snapshot of one run | A comparison over many crowds with a confidence interval | One lucky crowd proves nothing |
+| Venue columns as listed | Also `place`, `spaces_json` and `dataset_version`, and in runs `custom_landmarks_json` and `barred_corridors_json` | Floors and their names have to be drawn, and the seeder has to know what to replace |
 
 ## Run it yourself
 
@@ -177,7 +191,7 @@ npm install
 npm run dev                   # opens with the public demo project
 npm test                      # against a throwaway database built from the real migrations
 npm run benchmarks            # the graph model again
-npm run cross-check           # the simulation again, about ten minutes
+npm run cross-check           # the simulation again, about five minutes
 ```
 
 For a Supabase project of your own: run the files in `supabase/migrations` in order, run `DATABASE_URL=… npm run seed` as the owner of the database, and put the address and the publishable key of the project into the environment.

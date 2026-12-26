@@ -26,6 +26,7 @@ const STEPS = [
   ["They push and give way", "Bodies follow the social force model of Helbing, Farkas and Vicsek (2000). Lanes, queues and jams are not scripted. They come out of a thousand people who want to get somewhere."],
   ["They know, or they do not", "Commuters take the way that is easiest to describe, not the shortest one, after Duckham and Kulik (2003). First-time visitors have only what they can see."],
   ["You change the building", "Drag a new sign onto the plan, turn it, and shut a corridor while people are walking towards it. Then compare the shortest way between two places with the simplest one."],
+  ["You measure what it did", "Ten crowds, the same ones before and after, give a difference with a confidence interval instead of a lucky run. Save it, set two experiments side by side, and take the table into your paper as LaTeX or CSV."],
 ] as const;
 
 export default function Home() {
@@ -78,7 +79,7 @@ export default function Home() {
             </div>
           ))}
         </div>
-        <p className="mt-10 max-w-2xl text-sm text-muted">Time until 95% are out, mean and standard deviation of {crossCheck("ZRH_HB", "BASELINE").crowds} simulated crowds. The white mark is a second, simpler model on the same plan. Both find a gain in Yogyakarta, and both find that a closed exit costs the most time. For Zurich the simpler one promises a gain of {graphSooner}% that the simulation does not find.</p>
+        <p className="mt-10 max-w-2xl text-sm text-muted">Time until 95% are out, mean and standard deviation of {crossCheck("ZRH_HB", "BASELINE").crowds} simulated crowds. The white mark is a second, simpler model on the same plan. Both find a gain in Yogyakarta, and both find that a closed exit costs the most time. For Zurich the simpler one promises a gain of {graphSooner}%, while the simulation finds only {sooner("ZRH_HB")}%.</p>
       </section>
 
       <section className="border-t bg-white/[0.015]">

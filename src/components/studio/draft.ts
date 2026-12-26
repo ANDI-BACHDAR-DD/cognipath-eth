@@ -19,6 +19,7 @@ export function useDraft(run: StudioRun) {
   const change = useCallback((edit: (draft: Draft) => Draft, about: string | null = null) => set((h) => ({ now: edit(h.now), past: about !== null && about === h.about ? h.past : [...h.past.slice(-49), h.now], about })), []);
   const undo = useCallback(() => set((h) => (h.past.length ? { now: h.past.at(-1)!, past: h.past.slice(0, -1), about: null } : h)), []);
   const reset = useCallback((to: StudioRun) => set({ now: draftOf(to), past: [], about: null }), []);
+  const load = useCallback((to: Draft) => set({ now: to, past: [], about: null }), []);
   const changed = useMemo(() => JSON.stringify(now) !== JSON.stringify(draftOf(run)), [now, run]);
-  return { draft: now, change, undo, reset, changed, canUndo: past.length > 0 };
+  return { draft: now, change, undo, reset, load, changed, canUndo: past.length > 0 };
 }

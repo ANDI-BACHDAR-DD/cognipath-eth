@@ -24,5 +24,6 @@ export const experimentRuns = cognipath.table("experiment_runs", {
   scenarioTag: text("scenario_tag").$type<ScenarioTag>().notNull(), engine: text("engine").$type<Engine>().notNull(), agentCount: integer("agent_count").notNull(),
   commuterPct: integer("commuter_pct").notNull(), touristPct: integer("tourist_pct").notNull(), elderlyPct: integer("elderly_pct").notNull(),
   customSignage: jsonb("custom_signage_json").$type<Sign[]>().notNull().default([]), blockedExits: jsonb("blocked_exits_json").$type<string[]>().notNull().default([]),
+  customLandmarks: jsonb("custom_landmarks_json").$type<Landmark[]>().notNull().default([]), barredCorridors: jsonb("barred_corridors_json").$type<string[]>().notNull().default([]),
   metrics: jsonb("metrics_summary").$type<MetricsSummary>().notNull(), isBenchmark: boolean("is_benchmark").notNull().default(false), sessionKey: text("session_key"), createdAt: at("created_at").notNull().defaultNow(),
 });
