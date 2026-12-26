@@ -51,7 +51,7 @@ function Comparison({ venueName, a, b }: { venueName: string; a: Experiment; b: 
     link.click();
     URL.revokeObjectURL(url);
   };
-  if (a.id === b.id) return <p className="rounded-xl bg-white/5 px-4 py-3 text-sm">A and B are the same experiment. Choose another one for A or B in the list.</p>;
+  if (a.id === b.id) return <p className="self-start rounded-xl bg-white/5 px-4 py-3 text-sm">A and B are the same experiment. Choose another one for A or B in the list.</p>;
   return (
     <div className="min-w-0 space-y-9">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -110,7 +110,9 @@ export default function CompareDrawer({ open, onOpen, venueName, setup, suggeste
   const [name, setName] = useState<string | null>(null);
   const [size, setSize] = useState<string>("10");
   const title = name ?? suggested;
-  const [a, b] = [all.find((e) => e.id === pair.a) ?? all.at(-1)!, all.find((e) => e.id === pair.b) ?? all[0]!];
+  // Where one of the two was deleted, another one steps in, but never the same as its partner.
+  const step = (id: string, other: string) => all.find((e) => e.id === id) ?? all.find((e) => e.id !== other)!;
+  const [a, b] = [step(pair.a, pair.b), step(pair.b, pair.a)];
   const start = async () => {
     const id = await run(setup, title.trim(), Number(size));
     if (id) { setName(null); onPair({ a: a.id, b: id }); }
