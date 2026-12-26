@@ -1,38 +1,30 @@
 import { sql } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { env } from "@/lib/env";
 import * as schema from "./schema";
 
+// A direct connection as the owner of the database. Only the seeder and the tests use it: the app itself goes through
+// Supabase's Data API and never sees a database password.
 type Database = PostgresJsDatabase<typeof schema> & { $client: postgres.Sql };
 export type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
+let connection: Database | undefined;
 
-const globalForDb = globalThis as unknown as { cognipathDb?: Database };
-
-function connect(): Database {
-  // prepare: false because Supabase's transaction pooler hands each transaction a different connection.
-  const client = postgres(env().DATABASE_URL, { prepare: false, max: 5, idle_timeout: 20, connect_timeout: 10 });
-  return drizzle(client, { schema });
+export function db(): Database {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL is not set");
+  return (connection ??= drizzle(postgres(url, { prepare: false, max: 5, onnotice: () => {} }), { schema }));
 }
+export const asOwner = <T>(work: (tx: Tx) => Promise<T>) => db().transaction(work);
 
-export const db = () => (globalForDb.cognipathDb ??= connect());
+/** The claims Supabase puts into a token. A session is set for visitors of the shared demo account. */
+export type Actor = string | { id: string; session: string };
+export const claimsOf = (actor: Actor) =>
+  typeof actor === "string" ? { sub: actor, email: `${actor}@example.com` } : { sub: actor.id, email: "demo@cognipath.eth", session_id: actor.session, app_metadata: { app: "cognipath", demo: true } };
 
-/** Sign-in, the demo and shared reports, where the server acts for itself. Callers scope the rows themselves. */
-export const asServer = <T>(work: (tx: Tx) => Promise<T>) => db().transaction(work);
-
-/** Who is asking. The session is set only for the shared demo account, where it keeps visitors out of each other's workspaces. */
-export type Actor = string | { id: string; session?: string | null };
-export const idOf = (actor: Actor) => (typeof actor === "string" ? actor : actor.id);
-export const sessionOf = (actor: Actor) => (typeof actor === "string" ? null : (actor.session ?? null));
-
-/**
- * Work on behalf of a signed-in user. The transaction drops to a role whose rows are filtered by row-level security, so a
- * query that forgets its owner filter still returns only that person's rows.
- * All settings are local to the transaction, which makes them safe on a shared pool.
- */
+/** Works the way the Data API does for a signed-in person: in the role "authenticated", with their claims. */
 export const asUser = <T>(actor: Actor, work: (tx: Tx) => Promise<T>) =>
   db().transaction(async (tx) => {
-    await tx.execute(sql`select set_config('app.user_id', ${idOf(actor)}, true), set_config('app.session_key', ${sessionOf(actor) ?? ""}, true)`);
-    await tx.execute(sql`set local role cognipath_member`);
+    await tx.execute(sql`select set_config('request.jwt.claims', ${JSON.stringify(claimsOf(actor))}, true)`);
+    await tx.execute(sql`set local role authenticated`);
     return work(tx);
   });

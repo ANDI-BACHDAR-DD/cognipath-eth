@@ -17,6 +17,5 @@ export default async function setup() {
   const root = join(import.meta.dirname, "../..");
   const migrations = readdirSync(join(root, "supabase/migrations")).sort().map((f) => join(root, "supabase/migrations", f));
   for (const file of [join(root, "test/support/supabase-stub.sql"), ...migrations]) await sql.begin((tx) => tx.unsafe(readFileSync(file, "utf8")));
-  await sql.unsafe("alter role cognipath_app password 'test'");
   await sql.end();
 }

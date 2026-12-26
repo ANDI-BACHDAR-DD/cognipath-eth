@@ -1,16 +1,10 @@
 "use server";
 
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { currentUser } from "@/lib/auth";
-import { DEMO_EMAIL, ensureVenues } from "@/lib/demo/seed";
-import { appUrl, env } from "@/lib/env";
-import { AppError } from "@/lib/errors";
+import { appUrl, DEMO } from "@/lib/config";
 import { fieldErrors, type FormState } from "@/lib/form";
 import { log } from "@/lib/log";
-import { ensureProfile } from "@/lib/profile";
-import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { APP_HOME, safeNext } from "@/lib/safe-next";
 import { supabaseForUser } from "@/lib/supabase/server";
 
@@ -56,30 +50,11 @@ export async function loginWithGoogle(form: FormData) {
   redirect(error || !data.url ? "/login?error=google" : data.url);
 }
 
-/** One click into the prepared workspace. The password never reaches the browser. */
+/** One click into the prepared studio. */
 export async function loginAsDemo(): Promise<void> {
-  const problem = await openDemo();
-  redirect(problem ? `/login?error=${problem}` : APP_HOME);
-}
-
-/** Returns the message to show on the login page, so a server problem never ends in a blank error page. */
-async function openDemo(): Promise<"demo" | "busy" | null> {
-  try {
-    const password = env().DEMO_PASSWORD;
-    if (!password) throw new Error("DEMO_PASSWORD is not set");
-    await rateLimit("demo-login", clientIp(await headers()), 20, 3600);
-    const { error } = await (await supabaseForUser()).auth.signInWithPassword({ email: DEMO_EMAIL, password });
-    if (error) throw error;
-    const user = await currentUser();
-    if (!user?.isDemo) throw new Error("The demo login is not marked as the CogniPath demo");
-    await ensureProfile(user);
-    await ensureVenues();
-    return null;
-  } catch (error) {
-    if (error instanceof AppError) return "busy";
-    log("error", "demo.login_failed", { error });
-    return "demo";
-  }
+  const { error } = await (await supabaseForUser()).auth.signInWithPassword(DEMO);
+  if (error) log("error", "demo.login_failed", { error });
+  redirect(error ? `/login?error=${error.status === 429 ? "busy" : "demo"}` : APP_HOME);
 }
 
 export async function logout() {

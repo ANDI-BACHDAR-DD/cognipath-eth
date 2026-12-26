@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { appUrl } from "@/lib/env";
+import { appUrl } from "@/lib/config";
 import { safeNext } from "@/lib/safe-next";
 import { supabaseForUser } from "@/lib/supabase/server";
 

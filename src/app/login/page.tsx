@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Log in" };
 
 const MESSAGES: Record<string, string> = {
   demo: "The demo could not be opened. Try again in a minute.",
-  busy: "The demo was opened too often from your network. Try again in an hour, or create an account.",
+  busy: "The demo was opened too often just now. Try again in a few minutes.",
   google: "Google sign-in did not start. Use email and password instead.",
   link: "This link is no longer valid. Log in, or sign up again to get a new one.",
   account: "Your profile could not be loaded. Log in again.",

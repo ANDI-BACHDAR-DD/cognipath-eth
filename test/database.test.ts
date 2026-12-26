@@ -2,14 +2,12 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { BENCHMARKS } from "@/lib/benchmark";
-import { asServer, asUser, type Actor } from "@/lib/db/client";
+import { asOwner, asUser, type Actor } from "@/lib/db/client";
 import { experimentRuns, profiles, venues } from "@/lib/db/schema";
 import { benchmarkId, ensureVenues, venueId } from "@/lib/demo/seed";
-import { rateLimit } from "@/lib/rate-limit";
-import { loadStudio } from "@/lib/studio";
 import { DATASET_VERSION, PLANS } from "@/lib/venue";
 import { VENUES } from "@/lib/venue/types";
-import { admin, CHECK, DENIED, failsWith, signUp } from "./support/fixtures";
+import { admin, CHECK, DENIED, failsWith, openStudio, signUp } from "./support/fixtures";
 
 let demo: string;
 let anna: string;
@@ -20,7 +18,7 @@ const metrics = BENCHMARKS.ZRH_HB[0]!.metrics;
 /** Saves a run the way a signed-in person would. */
 async function save(actor: Actor, change: { ownerId?: string | null; sessionKey?: string | null; mix?: [number, number, number]; metrics?: object } = {}) {
   const id = randomUUID();
-  const { ownerId, sessionKey, mix: [c, t, e], metrics: m } = { ownerId: typeof actor === "string" ? actor : actor.id, sessionKey: typeof actor === "string" ? null : (actor.session ?? null), mix: [40, 40, 20] as [number, number, number], metrics, ...change };
+  const { ownerId, sessionKey, mix: [c, t, e], metrics: m } = { ownerId: typeof actor === "string" ? actor : actor.id, sessionKey: typeof actor === "string" ? null : actor.session, mix: [40, 40, 20] as [number, number, number], metrics, ...change };
   await asUser(actor, (tx) => tx.execute(sql`insert into cognipath.experiment_runs (id, owner_id, venue_id, name, scenario_tag, engine, agent_count, commuter_pct, tourist_pct, elderly_pct, metrics_summary, session_key)
     values (${id}, ${ownerId}, ${venueId("ZRH_HB")}, 'Mine', 'BASELINE', 'GRAPH_REFERENCE', 500, ${c}, ${t}, ${e}, ${JSON.stringify(m)}::jsonb, ${sessionKey})`));
   return id;
@@ -28,14 +26,14 @@ async function save(actor: Actor, change: { ownerId?: string | null; sessionKey?
 const seen = (actor: Actor) => asUser(actor, async (tx) => (await tx.select({ id: experimentRuns.id }).from(experimentRuns)).map((r) => r.id));
 
 beforeAll(async () => {
-  [demo, anna, budi] = [await signUp({ demo: true }), await signUp({ name: "Anna" }), await signUp({ name: "Budi" })];
   await ensureVenues();
+  [demo, anna, budi] = [await signUp({ demo: true }), await signUp(), await signUp()];
 });
 
 describe("the seeder", () => {
   it("stores both buildings and their benchmarks exactly", async () => {
     for (const code of VENUES) {
-      const { venue, runs } = (await loadStudio(anna, code))!;
+      const { venue, runs } = (await openStudio(anna, code))!;
       const plan = PLANS[code];
       expect(venue).toMatchObject({ code, name: plan.name, widthMeters: plan.width_meters, walls: plan.walls, spaces: plan.spaces, exits: plan.exits, landmarks: plan.landmarks, signage: plan.signage, graph: plan.graph });
       expect(runs.map((r) => r.tag)).toEqual(["BASELINE", "INTERVENTION", "EMERGENCY_CLOSURE"]);
@@ -95,20 +93,21 @@ describe("row-level security", () => {
   });
 
   it("shows people their own profile only, and lets no visitor rename the demo account", async () => {
-    expect((await asUser(anna, (tx) => tx.select().from(profiles))).map((p) => p.fullName)).toEqual(["Anna"]);
+    expect((await asUser(anna, (tx) => tx.select().from(profiles))).map((p) => p.id)).toEqual([anna]);
     await asUser(visit("one"), (tx) => tx.update(profiles).set({ fullName: "Taken" }).where(eq(profiles.id, demo)));
-    expect((await admin`select full_name from cognipath.profiles where id = ${demo}`)[0]!.full_name).toBe("Test User");
+    expect((await admin`select full_name from cognipath.profiles where id = ${demo}`)[0]!.full_name).toBe("demo");
   });
 
-  it("gives nothing to someone who is not signed in, nor to Supabase's browser roles", async () => {
-    const nobody = await asServer(async (tx) => {
-      await tx.execute(sql`set local role cognipath_member`);
+  it("gives nothing to someone who is not signed in, nor to the anonymous role", async () => {
+    const nobody = await asOwner(async (tx) => {
+      await tx.execute(sql`set local role authenticated`);
       return [await tx.select({ id: venues.id }).from(venues), await tx.select({ id: experimentRuns.id }).from(experimentRuns)].map((r) => r.length);
     });
     expect(nobody).toEqual([0, 0]);
-    for (const role of ["anon", "authenticated"]) {
-      expect(await failsWith(admin.begin(async (tx) => { await tx.unsafe(`set local role ${role}`); await tx`select * from cognipath.venues`; }))).toBe(DENIED);
+    for (const query of ["select * from cognipath.venues", "select public.cognipath_studio('ZRH_HB')"]) {
+      expect(await failsWith(admin.begin(async (tx) => { await tx.unsafe("set local role anon"); await tx.unsafe(query); }))).toBe(DENIED);
     }
+    expect(await failsWith(admin.begin(async (tx) => { await tx.unsafe("set local role authenticated"); await tx.unsafe("select public.cognipath_studio('ZRH_HB')"); }))).toBe(DENIED);
   });
 });
 
@@ -120,14 +119,8 @@ describe("the database itself", () => {
 
   it("protects the login of the demo account, and only that one", async () => {
     expect(await failsWith(admin`update auth.users set encrypted_password = 'x' where id = ${demo}`)).toBe("P0001");
+    expect(await failsWith(admin`update auth.users set raw_user_meta_data = '{"full_name":"Taken"}' where id = ${demo}`)).toBe("P0001");
     expect(await failsWith(admin`update auth.users set email = 'x@example.com' where id = ${demo}`)).toBe("P0001");
     expect(await failsWith(admin`update auth.users set encrypted_password = 'x' where id = ${anna}`)).toBeUndefined();
-  });
-
-  it("counts requests", async () => {
-    const who = randomUUID();
-    await rateLimit("test", who, 2, 3600);
-    await rateLimit("test", who, 2, 3600);
-    await expect(rateLimit("test", who, 2, 3600)).rejects.toMatchObject({ status: 429 });
   });
 });

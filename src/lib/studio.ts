@@ -1,23 +1,36 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
-import { asUser, type Actor } from "./db/client";
-import { experimentRuns, venues } from "./db/schema";
-import { SCENARIO_TAGS, type VenueCode } from "./venue/types";
+import { BENCHMARKS } from "./benchmark";
+import type { MetricsSummary } from "./benchmark/types";
+import { log } from "./log";
+import { supabaseForUser } from "./supabase/server";
+import { PLANS } from "./venue";
+import type { Exit, Landmark, NavGraph, ScenarioTag, Sign, Space, VenueCode, Wall } from "./venue/types";
 
-/** One building with its benchmark runs, as this person may see them. Null while the database is still empty. */
-export async function loadStudio(actor: Actor, code: VenueCode) {
-  return asUser(actor, async (tx) => {
-    const [row] = await tx.select().from(venues).where(eq(venues.code, code));
-    if (!row) return null;
-    const { datasetVersion: _version, ...venue } = row;
-    const runs = await tx.select({
-      id: experimentRuns.id, name: experimentRuns.name, description: experimentRuns.description, tag: experimentRuns.scenarioTag, agents: experimentRuns.agentCount,
-      commuter: experimentRuns.commuterPct, tourist: experimentRuns.touristPct, elderly: experimentRuns.elderlyPct, signs: experimentRuns.customSignage, blocked: experimentRuns.blockedExits, metrics: experimentRuns.metrics,
-    }).from(experimentRuns).where(and(eq(experimentRuns.venueId, venue.id), eq(experimentRuns.isBenchmark, true)));
-    if (!runs.length) return null;
-    return { venue, runs: runs.sort((a, b) => SCENARIO_TAGS.indexOf(a.tag) - SCENARIO_TAGS.indexOf(b.tag)) };
-  });
+/** What public.cognipath_studio returns. */
+export type StudioVenue = {
+  id: string; code: VenueCode; name: string; place: string; widthMeters: number; heightMeters: number;
+  walls: Wall[]; spaces: Space[]; exits: Exit[]; landmarks: Landmark[]; signage: Sign[]; graph: NavGraph;
+};
+export type StudioRun = {
+  id: string; name: string; description: string; tag: ScenarioTag; agents: number; commuter: number; tourist: number; elderly: number;
+  signs: Sign[]; blocked: string[]; metrics: MetricsSummary;
+};
+export type Studio = { name: string; venue: StudioVenue; runs: StudioRun[]; /** The database did not answer, and this is the copy that ships with the app. */ builtIn?: boolean };
+
+/** The same plans and benchmarks the seeder stores, straight from the code. */
+export function builtInStudio(code: VenueCode): Studio {
+  const { width_meters, height_meters, scenarios, agents, mix, ...plan } = PLANS[code];
+  return {
+    name: "", builtIn: true, venue: { id: code, ...plan, widthMeters: width_meters, heightMeters: height_meters },
+    runs: scenarios.map((s) => ({ id: `${code}-${s.tag}`, name: s.name, description: s.description, tag: s.tag, agents, ...mix, signs: s.added_signs, blocked: s.blocked_exits, metrics: BENCHMARKS[code].find((b) => b.tag === s.tag)!.metrics })),
+  };
 }
-export type Studio = NonNullable<Awaited<ReturnType<typeof loadStudio>>>;
-export type StudioVenue = Studio["venue"];
-export type StudioRun = Studio["runs"][number];
+
+/** One building with its benchmark runs, as the signed-in person may see them. Nobody has to stand before a closed door because the database sleeps. */
+export async function loadStudio(code: VenueCode): Promise<Studio> {
+  const { data, error } = await (await supabaseForUser()).rpc("cognipath_studio", { p_code: code });
+  const studio = data as Studio | null;
+  if (!error && studio?.runs.length) return studio;
+  log("error", "studio.database_failed", { code: error?.code ?? "empty", message: error?.message });
+  return builtInStudio(code);
+}

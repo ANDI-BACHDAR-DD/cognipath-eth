@@ -10,4 +10,3 @@ next-env.d.ts
 .vercel
 .DS_Store
 AGENTS.md
-supabase/setup.local.sql

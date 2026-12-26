@@ -25,7 +25,7 @@ const WIDE = "(min-width: 64rem)";
 const useWide = () => useSyncExternalStore((change) => { const m = window.matchMedia(WIDE); m.addEventListener("change", change); return () => m.removeEventListener("change", change); }, () => window.matchMedia(WIDE).matches, () => true);
 const venueOptions = VENUES.map((value) => ({ value, name: SHORT_NAMES[value] }));
 
-export function Studio({ data, person }: { data: StudioData; person: { name: string; isDemo: boolean } }) {
+export function Studio({ data }: { data: StudioData }) {
   const { venue, runs } = data;
   const router = useRouter();
   const wide = useWide();
@@ -76,7 +76,7 @@ export function Studio({ data, person }: { data: StudioData; person: { name: str
         <Segments label="Building" value={target} options={venueOptions} onChange={goTo} className="mx-auto max-sm:[&_button]:px-2.5 lg:absolute lg:left-1/2 lg:-translate-x-1/2" />
         <div className="flex items-center lg:ml-auto">
           <LayersMenu layers={layers} onChange={setLayers} />
-          <span className="mx-2 hidden max-w-40 truncate text-sm text-muted xl:block">{person.name}</span>
+          <span className="mx-2 hidden max-w-40 truncate text-sm text-muted xl:block">{data.name}</span>
           <SignOut />
         </div>
       </header>

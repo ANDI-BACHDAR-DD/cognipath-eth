@@ -1,12 +1,11 @@
 import { createHash } from "node:crypto";
 import { and, eq, inArray, isNotNull, lt, sql } from "drizzle-orm";
 import { BENCHMARKS } from "../benchmark";
-import { asServer, type Tx } from "../db/client";
+import { asOwner, type Tx } from "../db/client";
 import { experimentRuns, venues } from "../db/schema";
 import { DATASET_VERSION, PLANS } from "../venue";
 import { VENUES, type ScenarioTag, type VenueCode } from "../venue/types";
 
-export const DEMO_EMAIL = "demo@cognipath.eth";
 const DAY = 86_400_000;
 
 /** The same id after every rebuild, so a link to a benchmark keeps working. Shaped like a version 4 UUID. */
@@ -35,7 +34,7 @@ export function benchmarkRows(code: VenueCode): (typeof experimentRuns.$inferIns
  * visitors left behind a day ago. The lock makes visitors who arrive together share one build. Returns whether it built.
  */
 export async function ensureVenues(now = new Date()): Promise<boolean> {
-  return asServer(async (tx) => {
+  return asOwner(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('cognipath-venues'))`);
     await tx.delete(experimentRuns).where(and(isNotNull(experimentRuns.sessionKey), lt(experimentRuns.createdAt, new Date(now.getTime() - DAY))));
     const present = await tx.select({ version: venues.datasetVersion }).from(venues);

@@ -1,16 +1,20 @@
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
-import { ensureProfile } from "@/lib/profile";
+import type { Studio } from "@/lib/studio";
+import { sql } from "drizzle-orm";
+import { asUser, type Actor } from "@/lib/db/client";
 
 /** Superuser connection, for what Supabase Auth or a person at the console would do. */
 export const admin = postgres(process.env.TEST_DATABASE_URL ?? "postgres://postgres:postgres@localhost:5432/cognipath_test", { max: 4, onnotice: () => {} });
 
+/** Calls the studio function the way the Data API does. */
+export const openStudio = async (actor: Actor, code: string) => (await asUser(actor, (tx) => tx.execute<{ studio: Studio | null }>(sql`select public.cognipath_studio(${code}) as studio`)))[0]!.studio;
+
 /** A new auth user, then what the app does on their first visit. */
-export async function signUp({ demo = false, name = "Test User" } = {}) {
+export async function signUp({ demo = false } = {}) {
   const id = randomUUID();
-  const email = `${id}@example.com`;
-  await admin`insert into auth.users (id, email, raw_app_meta_data) values (${id}, ${email}, ${admin.json(demo ? { demo: true, app: "cognipath" } : {})})`;
-  await ensureProfile({ id, email, name });
+  await admin`insert into auth.users (id, email, raw_app_meta_data) values (${id}, ${`${id}@example.com`}, ${admin.json(demo ? { demo: true, app: "cognipath" } : {})})`;
+  await openStudio(demo ? { id, session: "first" } : id, "ZRH_HB");
   return id;
 }
 
