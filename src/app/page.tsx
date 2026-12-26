@@ -25,6 +25,7 @@ const STEPS = [
   ["They hesitate", "Someone who finds nothing to go by stops and looks around, longer where more ways meet. Then they follow the crowd or guess."],
   ["They push and give way", "Bodies follow the social force model of Helbing, Farkas and Vicsek (2000). Lanes, queues and jams are not scripted. They come out of a thousand people who want to get somewhere."],
   ["They know, or they do not", "Commuters take the way that is easiest to describe, not the shortest one, after Duckham and Kulik (2003). First-time visitors have only what they can see."],
+  ["You change the building", "Drag a new sign onto the plan, turn it, and shut a corridor while people are walking towards it. Then compare the shortest way between two places with the simplest one."],
 ] as const;
 
 export default function Home() {

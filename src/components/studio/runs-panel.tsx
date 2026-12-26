@@ -12,7 +12,7 @@ export type Population = { agents: number; commuter: number; tourist: number; se
 export const elderlyOf = (p: Population) => 100 - p.commuter - p.tourist;
 const pct = (n: number) => `${n}%`;
 
-export function RunsPanel({ runs, run, onRun, population, onPopulation }: { runs: readonly StudioRun[]; run: StudioRun; onRun: (id: string) => void; population: Population; onPopulation: (population: Population) => void }) {
+export function RunsPanel({ runs, run, changed, onRun, population, onPopulation }: { changed: boolean; runs: readonly StudioRun[]; run: StudioRun; onRun: (id: string) => void; population: Population; onPopulation: (population: Population) => void }) {
   const set = (change: Partial<Population>) => onPopulation({ ...population, ...change });
   return (
     <div className="space-y-5">
@@ -21,7 +21,7 @@ export function RunsPanel({ runs, run, onRun, population, onPopulation }: { runs
           <li key={r.id}>
             <button type="button" aria-pressed={r.id === run.id} onClick={() => onRun(r.id)} className={cn("relative flex w-full items-baseline justify-between gap-3 rounded-xl px-3 py-2.5 text-left font-medium transition-colors", r.id === run.id ? "text-ink" : "text-muted hover:bg-white/5 hover:text-ink")}>
               {r.id === run.id && <motion.span layoutId="run" transition={SPRING} className="absolute inset-0 rounded-xl bg-white/10 shadow-[inset_0_1px_0_rgb(255_255_255/0.12)]" />}
-              <span className="relative">{r.name}</span>
+              <span className="relative">{r.name}</span>{changed && r.id === run.id && <span className="relative text-[0.8125rem] font-normal text-elderly">changed</span>}
             </button>
           </li>
         ))}
@@ -39,6 +39,7 @@ export function RunsPanel({ runs, run, onRun, population, onPopulation }: { runs
         <div className="mt-2 space-y-2 text-muted">
           <p>What moves on the plan is a social force simulation after Helbing, Farkas and Vicsek (2000). It is one crowd, so another one gives slightly different numbers.</p>
           <p>“Graph” is a second, simpler model: people walk along the paths of the plan and queue at doors. Its numbers are means of {run.metrics.replications} crowds of {formatNumber(run.agents)} people. Where the two agree, the result does not hang on one way of modelling.</p>
+          <p>As soon as you change the plan or the crowd, the graph model has nothing to say about it, and its numbers disappear.</p>
           <p>The plan is a schematic, not a survey, and the habits of the crowd are assumptions. Compare scenarios with each other. Do not read them as a forecast for the real building.</p>
         </div>
       </details>

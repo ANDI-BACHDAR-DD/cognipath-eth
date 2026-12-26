@@ -76,15 +76,15 @@ export function prepare(venue: Pick<Venue, "graph" | "exits" | "signage" | "wall
   const exitsInSight = nodes.map((n, i) => [...exits.keys()].filter((e) => e !== i && distance(n, nodes[e]!) <= A.exitSight && canSee(n, nodes[e]!, venue.walls)));
   const slots = (from: number, at: number, to: number) => instructionSlots(nodes[from]!, nodes[at]!, nodes[to]!, links[at]!.map((l) => nodes[l.to]!));
 
-  /** Metres from every node to the nearest of some exits. Nobody walks through one exit to reach another. */
-  const distanceTo = (goals: readonly number[]) => {
+  /** Metres from every node to the nearest of some exits, without the ways that are shut. Nobody walks through one exit to reach another. */
+  const distanceTo = (goals: readonly number[], shut: (edge: number) => boolean = () => false) => {
     const metres = nodes.map(() => Infinity);
     for (const g of goals) metres[g] = 0;
     const open = new Set(goals);
     while (open.size) {
       const at = [...open].reduce((best, n) => (metres[n]! < metres[best]! ? n : best));
       open.delete(at);
-      for (const l of links[at]!) if (metres[at]! + l.length < metres[l.to]! && !exits.has(l.to)) { metres[l.to] = metres[at]! + l.length; open.add(l.to); }
+      for (const l of links[at]!) if (metres[at]! + l.length < metres[l.to]! && !exits.has(l.to) && !shut(l.edge)) { metres[l.to] = metres[at]! + l.length; open.add(l.to); }
     }
     return metres;
   };
@@ -93,9 +93,9 @@ export function prepare(venue: Pick<Venue, "graph" | "exits" | "signage" | "wall
 }
 export type Prepared = ReturnType<typeof prepare>;
 
-/** The next node for someone who knows the building: metres plus the effort of the instructions, to the best exit they believe is open. */
-export function knownWay(p: Prepared, cache: Map<string, number>, from: number, at: number, closed: ReadonlySet<number>, avoidEscalators: boolean): number {
-  const key = `${from},${at},${[...closed].sort((a, b) => a - b).join(".")},${avoidEscalators}`;
+/** The next node for someone who knows the building: metres plus the effort of the instructions, to the best exit they believe is open. shut has a bit for every edge they know to be barred. */
+export function knownWay(p: Prepared, cache: Map<string, number>, from: number, at: number, closed: ReadonlySet<number>, avoidEscalators: boolean, shut = 0n): number {
+  const key = `${from},${at},${[...closed].sort((a, b) => a - b).join(".")},${avoidEscalators},${shut}`;
   const known = cache.get(key);
   if (known !== undefined) return known;
   const goals = (strict: boolean) => new Set([...p.exits].filter(([n, e]) => !closed.has(n) && !(strict && e.kind === "escalator")).map(([n]) => n));
@@ -113,7 +113,7 @@ export function knownWay(p: Prepared, cache: Map<string, number>, from: number, 
     if ((best.get(id) ?? Infinity) <= state.cost) continue;
     best.set(id, state.cost);
     for (const l of p.links[state.at]!) {
-      if (p.exits.has(l.to) && !goal.has(l.to)) continue;
+      if ((p.exits.has(l.to) && !goal.has(l.to)) || (shut && (shut >> BigInt(l.edge)) & 1n)) continue;
       const effort = state.from < 0 ? 0 : A.metresPerSlot * p.slots(state.from, state.at, l.to);
       open.push({ from: state.at, at: l.to, cost: state.cost + l.length + effort, first: state.first < 0 ? l.to : state.first });
     }

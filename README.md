@@ -9,8 +9,10 @@ How do people who do not know a building find their way out of it? Most evacuati
 - Click anyone, or press "See through someone's eyes". The building goes dark except for what this person can see, and a card shows what they remember.
 - Choose the scenario with a closed exit. Nobody is told. Watch when they find out.
 - Change the crowd with the sliders. With 100% first-time visitors the signs matter most.
+- **Edit:** drag a sign or a landmark onto the plan, turn it by its handle, and see at once from where it can be read. Close an exit or a corridor while the crowd is moving.
+- **Routes:** press two places and compare the shortest way with the one that is easiest to describe.
 
-**Status: phase 2 of 4.** In place: both plans, the database with row-level security, sign-in and the demo, the social force simulation with 120° isovists and cognitive states, the density heatmap and the view through one person's eyes. Next: the path comparator and the sign editor, then saved experiments and the LaTeX export.
+**Status: phase 3 of 4.** In place: both plans, the database with row-level security, sign-in and the demo, the social force simulation with isovists and working memory, the route comparator, and the sandbox for signs, landmarks and closures. Next: saving experiments, comparing two of them side by side, and export to LaTeX and CSV.
 
 **How far to trust it.** The plans are schematics after the real buildings, not surveys. The model rests on published relations and on assumptions that are listed below, and it has not been validated against an observed evacuation. Use it to compare designs with each other, never as a safety assessment. An independent project, not affiliated with ETH Zurich, SBB or the airport.
 
@@ -82,6 +84,25 @@ $g(z)$ is $z$ when bodies touch and 0 otherwise. Ours: a weight $w$ from 1 for w
 
 **Checked by tests:** free walking speed, the flow through a 3 m door (between 0.9 and 1.9 people per second and metre), the hash against comparing everyone with everyone, nobody outside the building, nobody through a closed exit, and the same crowd for the same seed.
 
+**Closures.** An exit or corridor can be shut or opened at any moment. A barrier stops bodies but not eyes, and nobody is told. Whoever sees it from up to 25 m remembers it, turns back and plans around it. Corridors are found from the plan itself: only a line from wall to wall counts, because in an open hall people would walk around a barrier. The app refuses a closure that would lock anyone in, and does not count escalators as a way out for everyone. The code is in `src/lib/closures.ts`.
+
+## The two routes
+
+![Shortest and simplest way from Halle Löwenstrasse to Landesmuseum](docs/routes.webp)
+
+`src/lib/routes.ts` compares two ways between any two places:
+
+$$P_\text{short} = \arg\min_P \sum_{e\in P} \ell_e, \qquad P_\text{simple} = \arg\min_P \sum_{(e,e')\in P} w(e,e')\,(1 - 0.5\,s_v)$$
+
+$w$ is the number of slots that the instruction for going from way $e$ to way $e'$ needs, as in the table [below](#the-graph-model). It depends on where one comes from, so the search runs over pairs of ways and not over places, as in Duckham and Kulik. $s_v$ is the salience of the strongest landmark in view from the junction $v$, and only applies to turns. That relief is ours, and so is the scale of the load, $10\,S/(S+20)$ for $S$ slots.
+
+| | Pairs of places | The two ways differ | Extra length of the simplest way, mean over all pairs |
+|---|---|---|---|
+| Zurich HB | 600 | 167 | 3.7% |
+| Yogyakarta YIA | 552 | 141 | 1.5% |
+
+The time for a first visit is walking at 1.15 m/s plus a stop at each junction where no sign points the right way. The simplest way is not always the faster one.
+
 ## The graph model
 
 A second, simpler opinion. People are individuals, but they move along the edges of the navigation graph and not freely on the floor. There are no body forces. That makes it quick and easy to check. The code is in `src/lib/benchmark/model.ts`.
@@ -143,6 +164,7 @@ The app reads through Supabase's Data API with the token of whoever is signed in
 | Tables in `public` | A schema of their own, `cognipath` | The Supabase project is shared with other apps |
 | `SUPABASE_SERVICE_ROLE_KEY` and `DATABASE_URL` | Not needed to deploy | The Data API and row-level security do the work. Drizzle is used by the seeder and the tests |
 | Next.js 15 | Next.js 16 | The current stable version, within "15+" |
+| Click a corridor or exit to close it | Click it, then press "Close it now", or use the switches under Edit | A slip on the plan would otherwise change a running experiment |
 | One engine | Two models of the same evacuation | Where they disagree, a result hangs on the way of modelling, and that is worth knowing |
 | Venue columns as listed | Also `place`, `spaces_json` and `dataset_version` | Floors and their names have to be drawn, and the seeder has to know what to replace |
 

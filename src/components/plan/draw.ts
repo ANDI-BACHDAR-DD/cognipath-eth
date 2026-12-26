@@ -1,13 +1,26 @@
+import type { Corridor } from "@/lib/closures";
 import { densityColor } from "@/lib/los";
+import type { Route } from "@/lib/routes";
 import { rad, visibleCone } from "@/lib/venue/geometry";
 import type { Exit, Landmark, Point, Sign, Space, WallKind } from "@/lib/venue/types";
 import type { Camera } from "./camera";
-import type { Inset, Layers, PlanRun, PlanVenue, Selection } from "./types";
+import type { Ghost, Inset, Layers, PlanRun, PlanVenue, RouteView, Selection } from "./types";
 
 const SKY = "56 189 248";
+const GREEN = "52 211 153";
+const ROSE = "251 113 133";
 const FONT = '"Plus Jakarta Sans Variable", system-ui, sans-serif';
 /** Signs can be read up to 70° from straight ahead, as in the evacuation model. */
 const READING_FOV = 140;
+/** Pixels between a sign and the handle that turns it. */
+export const HANDLE = 46;
+
+function coneOf(sign: Sign, walls: PlanVenue["walls"]) {
+  const path = new Path2D();
+  visibleCone(sign, sign.angle_deg, READING_FOV, sign.range_m, walls).forEach((p, i) => (i ? path.lineTo(p.x, p.y) : path.moveTo(p.x, p.y)));
+  path.closePath();
+  return path;
+}
 
 /** Shapes in metres that only change with the building or the run, so a frame only has to stroke them. */
 export function shapesOf(venue: PlanVenue, run: PlanRun) {
@@ -30,12 +43,7 @@ export function shapesOf(venue: PlanVenue, run: PlanRun) {
     if (side) corner.rect(w.x1, w.y1, w.x2 - w.x1, side.y2 - side.y1);
     solids.set(w.kind, corner);
   });
-  const cones = [...venue.signage.map((sign) => ({ sign, added: false })), ...run.signs.map((sign) => ({ sign, added: true }))].map(({ sign, added }) => {
-    const path = new Path2D();
-    visibleCone(sign, sign.angle_deg, READING_FOV, sign.range_m, venue.walls).forEach((p, i) => (i ? path.lineTo(p.x, p.y) : path.moveTo(p.x, p.y)));
-    path.closePath();
-    return { sign, added, path };
-  });
+  const cones = [...venue.signage.map((sign) => ({ sign, added: false })), ...run.signs.map((sign) => ({ sign, added: true }))].map(({ sign, added }) => ({ sign, added, path: coneOf(sign, venue.walls) }));
   return { floor, walls, solids, cones };
 }
 export type Shapes = ReturnType<typeof shapesOf>;
@@ -43,6 +51,7 @@ export type Shapes = ReturnType<typeof shapesOf>;
 export type Frame = {
   venue: PlanVenue; run: PlanRun; shapes: Shapes; camera: Camera; layers: Layers; selection: Selection | null;
   size: { w: number; h: number }; dpr: number; inset: Inset; quiet: boolean;
+  corridors?: readonly Corridor[] | undefined; routes?: RouteView | undefined; ghost?: Ghost | null; /** Items can be moved and turned, and every corridor shows where it can be shut. */ editing?: boolean;
 };
 
 export function drawPlan(ctx: CanvasRenderingContext2D, f: Frame) {
@@ -80,10 +89,11 @@ export function drawPlan(ctx: CanvasRenderingContext2D, f: Frame) {
     for (const [kind, path] of shapes.walls) if (kind !== "pillar") ctx.stroke(path);
   }
   if (layers.graph) drawGraph(ctx, f, px);
-  if (layers.signage || selection?.kind === "sign") {
-    for (const { sign, added, path } of shapes.cones) {
+  if (layers.signage || selection?.kind === "sign" || f.ghost?.kind === "sign") {
+    const held = f.ghost?.kind === "sign" ? [{ sign: { ...f.ghost.item, x: f.ghost.place.x, y: f.ghost.place.y }, added: true }].map((c) => ({ ...c, path: coneOf(c.sign, venue.walls) })) : [];
+    for (const { sign, added, path } of [...shapes.cones.filter((c) => c.sign.id !== f.ghost?.item.id), ...held]) {
       const chosen = selection?.kind === "sign" && selection.id === sign.id;
-      if (!layers.signage && !chosen) continue;
+      if (!layers.signage && !chosen && sign.id !== f.ghost?.item.id) continue;
       const tone = added ? "52 211 153" : SKY;
       const strength = chosen ? 0.42 : added ? 0.3 : selection?.kind === "sign" ? 0.08 : 0.18;
       const beam = ctx.createRadialGradient(sign.x, sign.y, 0, sign.x, sign.y, sign.range_m);
@@ -116,9 +126,12 @@ export function drawPlan(ctx: CanvasRenderingContext2D, f: Frame) {
 
   inPixels();
   const labels = new Labels(ctx, size, f.inset);
+  if (f.routes) drawRoutes(ctx, f, f.routes, labels);
+  for (const c of f.corridors ?? []) drawCorridor(ctx, f, c, labels);
   for (const e of venue.exits) drawExit(ctx, f, e, labels);
-  if (layers.landmarks) for (const l of venue.landmarks) drawLandmark(ctx, f, l, labels);
-  if (layers.signage || selection?.kind === "sign") for (const { sign, added } of shapes.cones) if (layers.signage || selection?.id === sign.id) drawSign(ctx, f, sign, added, labels);
+  if (layers.landmarks) for (const l of [...venue.landmarks, ...(f.run.landmarks ?? [])]) if (l.id !== f.ghost?.item.id) drawLandmark(ctx, f, l, labels);
+  if (layers.signage || selection?.kind === "sign") for (const { sign, added } of shapes.cones) if (sign.id !== f.ghost?.item.id) if (layers.signage || selection?.id === sign.id) drawSign(ctx, f, sign, added, labels);
+  if (f.ghost) drawGhost(ctx, f, f.ghost, labels);
   if (layers.labels && !f.quiet) {
     for (const s of venue.spaces) if (s.label) drawSpaceName(ctx, camera, s, labels);
     drawScaleBar(ctx, f);
@@ -160,6 +173,125 @@ function drawGraph(ctx: CanvasRenderingContext2D, { venue, run }: Frame, px: num
     ctx.strokeStyle = "rgb(226 232 240 / 0.85)";
     ctx.stroke();
   }
+}
+
+/** Two ways between the same places. Where they share a way, the thin dashes of the shorter one run inside the band of the simpler one. */
+function drawRoutes(ctx: CanvasRenderingContext2D, f: Frame, { pair, from, to }: RouteView, labels: Labels) {
+  const at = (id: string) => f.venue.graph.nodes.find((n) => n.id === id);
+  ctx.lineCap = ctx.lineJoin = "round";
+  for (const n of f.venue.graph.nodes) {
+    const p = f.camera.toScreen(n);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+    ctx.fillStyle = "#06080d";
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "rgb(226 232 240 / 0.6)";
+    ctx.stroke();
+  }
+  if (pair) {
+    const trace = (route: Route) => { ctx.beginPath(); route.nodes.forEach((n, i) => { const p = f.camera.toScreen(n); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); }); };
+    ctx.save();
+    trace(pair.simplest);
+    ctx.shadowColor = `rgb(${SKY} / 0.7)`;
+    ctx.shadowBlur = 16 * f.dpr;
+    ctx.lineWidth = 11;
+    ctx.strokeStyle = `rgb(${SKY} / 0.55)`;
+    ctx.stroke();
+    ctx.restore();
+    trace(pair.shortest);
+    ctx.setLineDash([2, 8]);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#fff";
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // A dot at every place where an instruction is needed.
+    for (const [route, color] of [[pair.simplest, `rgb(${SKY})`], [pair.shortest, "#fff"]] as const) for (const step of route.steps) {
+      if (step.action === "start" || step.action === "arrive" || step.action === "straight") continue;
+      const p = f.camera.toScreen(at(step.node)!);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, route === pair.simplest ? 8 : 5, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#06080d";
+      ctx.stroke();
+    }
+  }
+  for (const [id, name] of [[from, "From"], [to, "To"]] as const) {
+    const n = at(id);
+    if (!n) continue;
+    const p = f.camera.toScreen(n);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 9, 0, Math.PI * 2);
+    ctx.fillStyle = name === "From" ? "#06080d" : "#fff";
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#fff";
+    ctx.stroke();
+    labels.put(`${name}: ${n.label}`, { x: p.x, y: p.y - 21 }, { align: "center", keepIn: true, color: "#fff", weight: 600, force: true });
+  }
+}
+
+function drawCorridor(ctx: CanvasRenderingContext2D, f: Frame, c: Corridor, labels: Labels) {
+  const shut = f.run.barred?.includes(c.id) ?? false;
+  const chosen = f.selection?.kind === "corridor" && f.selection.id === c.id;
+  if (!shut && !chosen && !f.editing) return;
+  const [a, b, mid] = [f.camera.toScreen({ x: c.x1, y: c.y1 }), f.camera.toScreen({ x: c.x2, y: c.y2 }), f.camera.toScreen(c)];
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  if (shut) {
+    ctx.shadowColor = `rgb(${ROSE} / 0.9)`;
+    ctx.shadowBlur = 14 * f.dpr;
+    ctx.strokeStyle = `rgb(${ROSE})`;
+    ctx.lineWidth = 5;
+  } else {
+    ctx.setLineDash([4, 6]);
+    ctx.strokeStyle = chosen ? "#fff" : "rgb(226 232 240 / 0.5)";
+    ctx.lineWidth = chosen ? 2.5 : 1.5;
+  }
+  ctx.stroke();
+  ctx.restore();
+  // A knob in the middle, so that there is something to press.
+  ctx.beginPath();
+  ctx.arc(mid.x, mid.y, chosen ? 7 : 5, 0, Math.PI * 2);
+  ctx.fillStyle = shut ? `rgb(${ROSE})` : "#0f1520";
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = shut ? "#06080d" : chosen ? "#fff" : "rgb(226 232 240 / 0.8)";
+  ctx.stroke();
+  if (shut || chosen) labels.put(shut ? `${c.label}, closed` : c.label, { x: mid.x, y: mid.y - 17 }, { align: "center", keepIn: true, color: shut ? "#fda4af" : "#fff", weight: 600, force: true });
+}
+
+/** What is being dragged, with a ring where it has snapped, or a cross where it cannot stay. */
+function drawGhost(ctx: CanvasRenderingContext2D, f: Frame, ghost: Ghost, labels: Labels) {
+  const { place } = ghost;
+  const at = f.camera.toScreen(place);
+  if (place.node) {
+    ctx.beginPath();
+    ctx.arc(at.x, at.y, 23, 0, Math.PI * 2);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = `rgb(${GREEN})`;
+    ctx.stroke();
+  }
+  ctx.save();
+  if (!place.ok) ctx.globalAlpha = 0.45;
+  const moved = { x: place.x, y: place.y };
+  if (ghost.kind === "sign") drawSign(ctx, { ...f, selection: { kind: "sign", id: ghost.item.id } }, { ...ghost.item, ...moved }, true, labels);
+  else drawLandmark(ctx, { ...f, selection: { kind: "landmark", id: ghost.item.id } }, { ...ghost.item, ...moved }, labels);
+  ctx.restore();
+  if (!place.ok) {
+    ctx.beginPath();
+    ctx.moveTo(at.x - 9, at.y - 9); ctx.lineTo(at.x + 9, at.y + 9); ctx.moveTo(at.x + 9, at.y - 9); ctx.lineTo(at.x - 9, at.y + 9);
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    ctx.strokeStyle = `rgb(${ROSE})`;
+    ctx.stroke();
+  }
+  labels.put(ghost.note ? ghost.note : place.node ? `At ${place.node.label}` : place.ok ? "Free position" : "Nobody can stand here", { x: at.x, y: at.y + 38 }, { align: "center", color: place.ok ? "#a7f3d0" : "#fda4af", weight: 500, force: true });
 }
 
 function drawExit(ctx: CanvasRenderingContext2D, f: Frame, e: Exit, labels: Labels) {
@@ -232,6 +364,24 @@ function drawSign(ctx: CanvasRenderingContext2D, f: Frame, s: Sign, added: boole
   const chosen = f.selection?.kind === "sign" && f.selection.id === s.id;
   const target = f.venue.exits.find((e) => e.id === s.target_exit_id);
   const size = Math.min(26, Math.max(13, f.camera.view.scale * 2.1)) * (chosen ? 1.2 : 1);
+  if (added && chosen && f.editing) {
+    // The handle that turns the sign lies where its face looks.
+    const a = rad(s.angle_deg);
+    const knob = { x: at.x + Math.cos(a) * HANDLE, y: at.y + Math.sin(a) * HANDLE };
+    ctx.beginPath();
+    ctx.moveTo(at.x, at.y);
+    ctx.lineTo(knob.x, knob.y);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "rgb(255 255 255 / 0.7)";
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(knob.x, knob.y, 7, 0, Math.PI * 2);
+    ctx.fillStyle = "#fff";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = `rgb(${GREEN})`;
+    ctx.stroke();
+  }
   ctx.save();
   ctx.translate(at.x, at.y);
   ctx.shadowColor = added ? "rgb(52 211 153 / 0.9)" : "rgb(45 90 220 / 0.9)";
