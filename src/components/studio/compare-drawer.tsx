@@ -17,7 +17,7 @@ import type { Experiments } from "./experiments";
 const SIZES = CROWDS.map((n) => ({ value: String(n), name: `${n} crowds` }));
 const signed = (n: number, digits: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${formatNumber(Math.abs(n), digits)}`;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-export const describe = (s: Setup) => [plural(s.signs.length, "added sign"), s.landmarks.length ? plural(s.landmarks.length, "added landmark") : "", s.blocked.length + s.barred.length ? `${s.blocked.length + s.barred.length} closed` : "nothing closed"].filter(Boolean).join(", ");
+export const describe = (s: Setup) => [plural(s.signs.length, "added sign"), s.landmarks.length ? plural(s.landmarks.length, "added landmark") : "", s.blocked.length + s.barred.length ? `${plural(s.blocked.length + s.barred.length, "way")} closed` : "nothing closed"].filter(Boolean).join(", ");
 const people = (s: Setup) => `${formatNumber(s.agents)} people, ${s.commuter}/${s.tourist}/${s.elderly}%`;
 const VERDICT = { better: ["Clearly less", "text-green"], worse: ["Clearly more", "text-alert-text"], unclear: ["Within chance", "text-muted"] } as const;
 

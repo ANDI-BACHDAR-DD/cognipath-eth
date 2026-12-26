@@ -144,7 +144,8 @@ export function Studio({ data, saved }: { data: StudioData; saved: Experiment[] 
   const [versus, setVersus] = useState({ a: runs[0]!.id, b: (runs[1] ?? runs[0]!).id });
   const setup: Setup = { agents: population.agents, commuter: population.commuter, tourist: population.tourist, elderly: elderlyOf(population), signs, landmarks, blocked, barred };
   const count = (n: number, word: string) => (n ? `${n} ${word}${n === 1 ? "" : "s"}` : "");
-  const suggested = changed ? [count(signs.length, "added sign"), count(landmarks.length, "added landmark"), blocked.length + barred.length ? `${blocked.length + barred.length} closed` : ""].filter(Boolean).join(", ") || "No added signs" : run.name;
+  const shut = [...venue.exits.filter((e) => blocked.includes(e.id)), ...corridors.filter((c) => barred.includes(c.id))].map((w) => w.label);
+  const suggested = changed ? [count(signs.length, "added sign"), count(landmarks.length, "added landmark"), shut.length > 2 ? `${shut.length} ways closed` : shut.length ? `${shut.join(" and ")} closed` : ""].filter(Boolean).join(", ") || "No added signs" : run.name;
   const showExperiment = (e: Experiment) => {
     setRunId(runs[0]!.id);
     load({ signs: e.signs, landmarks: e.landmarks, blocked: e.blocked, barred: e.barred });
